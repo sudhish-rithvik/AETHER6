@@ -1,0 +1,106 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const shots = process.env.AETHER6_SCREENSHOTS;
+const shoot = async (page: Page, name: string) => {
+  if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+};
+const open = (page: Page, name: string) =>
+  page.getByRole("navigation").getByRole("link", { name, exact: true }).click();
+
+let problems: string[];
+test.beforeEach(({ page }) => {
+  problems = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+});
+test.afterEach(() => expect(problems).toEqual([]));
+
+test("build a scenario, run it, fail a station and see the effect", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Start the simulation to see data.").first()).toBeVisible();
+
+  await open(page, "Scenarios");
+  await page.getByRole("button", { name: /^default/ }).click();
+  await page.getByLabel(/^Name/).fill("e2e_run");
+  await page.getByLabel("Duration (s)", { exact: true }).fill("3000");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved “e2e_run”.");
+  await shoot(page, "scenarios");
+  await page.getByRole("button", { name: "Run scenario" }).click();
+
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.getByLabel("Speed").selectOption("50");
+  await expect(page.getByText("7 of 7")).toBeVisible();
+  await expect(page.getByTestId("clock")).toHaveText(/^0[1-9]:/, { timeout: 15_000 });
+
+  await open(page, "Live network");
+  await page.getByRole("button", { name: /^BS-003, / }).click();
+  await expect(page.getByRole("region", { name: "BS-003", exact: true })).toContainText("Healthy");
+  await page.getByLabel("Ends after").fill("1500");
+  await page.getByRole("button", { name: "Inject now" }).click();
+  await expect(page.getByRole("button", { name: /^BS-003, Failed/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Put to sleep" })).toBeDisabled();
+  await shoot(page, "network-dark");
+
+  await page.getByRole("button", { name: /^BS-005, / }).press("Enter");
+  await page.getByRole("button", { name: "Put to sleep" }).click();
+  await expect(page.getByRole("button", { name: /^BS-005, Asleep/ })).toBeVisible();
+
+  await open(page, "Overview");
+  await expect(page.getByText("5 of 7")).toBeVisible();
+  await expect(page.getByText("1 asleep, 1 failed")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Active events" })).toContainText(
+    "Station failure started",
+  );
+  await expect(page.getByRole("img", { name: "Traffic over simulated time" })).toBeVisible();
+  await shoot(page, "overview-dark");
+  await page.getByRole("button", { name: "Light mode" }).click();
+  await shoot(page, "overview-light");
+  await open(page, "Live network");
+  await page.waitForTimeout(500);
+  await shoot(page, "network-light");
+  await open(page, "Energy");
+  await shoot(page, "energy-light");
+
+  await page.getByRole("button", { name: "Stop" }).click();
+  await open(page, "Logs and runs");
+  await expect(page.getByRole("region", { name: "Events of this run" })).toContainText(
+    "Station asleep",
+  );
+  const run = page.getByRole("row", { name: /e2e_run/ }).first();
+  await expect(run).toContainText("steered by hand");
+  await expect(run).toContainText("stopped");
+  await shoot(page, "logs-light");
+});
+
+test("an invalid scenario is explained and does not replace the simulation", async ({ page }) => {
+  await page.goto("/#/scenarios");
+  await page.getByLabel("Duration (s)", { exact: true }).fill("-5");
+  await page.getByRole("button", { name: "Run scenario" }).click();
+  await expect(page.getByRole("alert")).toContainText("duration_s");
+  problems = problems.filter((p) => !p.includes("422")); // Chrome logs the expected refusal
+});
+
+test("scenario files are checked on import", async ({ page }) => {
+  await page.goto("/#/scenarios");
+  const file = page.getByLabel("Import scenario file");
+  const upload = (text: string) =>
+    file.setInputFiles({ name: "s.json", mimeType: "application/json", buffer: Buffer.from(text) });
+  await upload("{oops");
+  await expect(page.getByRole("alert")).toContainText("s.json is not a valid JSON file.");
+  await upload('{"name": "imported", "seed": 7}');
+  await expect(page.getByLabel(/^Name/)).toHaveValue("imported");
+  await expect(page.getByLabel("Random seed")).toHaveValue("7");
+});
+
+test("the layout fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/", "/#/network", "/#/energy", "/#/scenarios", "/#/logs"]) {
+    await page.goto(path);
+    await expect(page.locator("h1")).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, path).toBeLessThanOrEqual(0);
+  }
+});

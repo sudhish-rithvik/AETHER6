@@ -4,8 +4,8 @@
 |---|---|---|
 | 0 | Project setup, documentation, research plan | Done, except the licence choice |
 | 1 | Command-line network simulator | Done |
-| 2 | API, database and dashboard | Next. **Needs Node.js, which is not installed** |
-| 3 | Reactive self-healing baseline | |
+| 2 | API, database and dashboard | Done |
+| 3 | Reactive self-healing baseline | Next |
 | 4 | Datasets, failure and congestion prediction, anomaly detection | |
 | 5 | Digital twin | Isolated cloning is ready |
 | 6 | Risk-aware unified controller | |

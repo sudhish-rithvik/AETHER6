@@ -1,0 +1,42 @@
+# API reference
+
+`uv run aether6 serve` starts the server. The full, always current list of endpoints with their
+schemas is generated from the code: http://127.0.0.1:8000/docs. This page covers what that list
+does not show.
+
+## Behaviour
+
+- There is one simulation. `POST /api/simulation/create` replaces it, with either
+  `{"preset": "01_base_station_failure"}` or `{"config": {...}}`, and an optional `seed`.
+- `POST /api/simulation/{start|pause|resume|stop|reset}`. `reset` starts the same scenario over.
+- `PUT /api/simulation/speed` with `{"speed": 10}` runs ten times faster than real time; `0` means
+  as fast as possible.
+- `POST /api/events` injects a fault now; the `time_s` of the event is replaced by the current time.
+- A run changed by hand has `manual_actions > 0`. Its configuration alone does not reproduce it.
+- Errors: 409 the command does not fit the current state, 422 invalid input, 403 request from a
+  foreign web page, 400 unexpected host name.
+
+## Live streams
+
+| Path | Message |
+|---|---|
+| `/ws/network` | `{simulation, base_stations, devices}`: the current state. `devices` holds one array per attribute |
+| `/ws/telemetry` | `{run_id, rows}`: network rows since the last message; a new connection receives the whole run first |
+| `/ws/events` | `{run_id, events}`: log entries, sent in the same way |
+
+A changed `run_id` means that a new run has replaced the old one.
+
+## Settings
+
+Environment variables, all optional:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AETHER6_HOST`, `AETHER6_PORT` | `127.0.0.1`, `8000` | Where to listen |
+| `AETHER6_DATABASE` | `runs/aether6.db` | SQLite file |
+| `AETHER6_REFRESH_HZ` | `5` | Live updates per second (1 to 20) |
+| `AETHER6_KEPT_RUNS` | `20` | Older runs are deleted |
+| `AETHER6_ALLOWED_ORIGINS` | the development server | Web pages allowed to use the API |
+| `AETHER6_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Accepted host names |
+
+There is no login. Do not make the server reachable from other computers.

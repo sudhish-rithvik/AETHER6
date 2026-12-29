@@ -1,0 +1,63 @@
+import type {
+  Config,
+  Coverage,
+  Preset,
+  SavedScenario,
+  SimulationEvent,
+  StoredRun,
+  Topology,
+} from "../types/api";
+
+export class ApiError extends Error {}
+
+interface Problem {
+  loc: (string | number)[];
+  msg: string;
+}
+
+export function describeError(detail: unknown, status: number): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return (detail as Problem[])
+      .map((p) => `${p.loc.filter((part) => part !== "body").join(".")}: ${p.msg}`)
+      .join("\n");
+  }
+  return `The server answered with an error (${status}).`;
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("The Aether6 server is not reachable.");
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new ApiError(describeError(payload?.detail, response.status));
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export const api = {
+  control: (command: "start" | "pause" | "resume" | "stop" | "reset") =>
+    call("POST", `/simulation/${command}`),
+  setSpeed: (speed: number) => call("PUT", "/simulation/speed", { speed }),
+  create: (config: Config) => call("POST", "/simulation/create", { config }),
+  config: () => call<Config>("GET", "/simulation/config"),
+  inject: (event: SimulationEvent) => call("POST", "/events", { event }),
+  topology: () => call<Topology>("GET", "/network/topology"),
+  coverage: () => call<Coverage>("GET", "/network/coverage?columns=60"),
+  act: (id: string, action: "sleep" | "wake" | "set_tx_power", value?: number) =>
+    call("POST", `/network/base-stations/${encodeURIComponent(id)}/action`, { action, value }),
+  presets: () => call<Preset[]>("GET", "/presets"),
+  scenarios: () => call<SavedScenario[]>("GET", "/scenarios"),
+  saveScenario: (config: Config) => call("PUT", "/scenarios", config),
+  deleteScenario: (id: number) => call("DELETE", `/scenarios/${id}`),
+  validate: (config: unknown) => call<Config>("POST", "/scenarios/validate", config),
+  runs: () => call<StoredRun[]>("GET", "/runs"),
+};

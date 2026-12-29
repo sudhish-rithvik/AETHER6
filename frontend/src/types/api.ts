@@ -1,0 +1,163 @@
+export type Status = "idle" | "ready" | "running" | "paused" | "stopped" | "finished" | "error";
+
+export interface SimulationState {
+  run_id: string;
+  status: Status;
+  error: string | null;
+  name: string | null;
+  seed: number | null;
+  time_s: number;
+  duration_s: number;
+  speed: number;
+  manual_actions: number;
+}
+
+export type StationMode = "active" | "sleeping" | "waking" | "failed";
+
+export interface Station {
+  base_station_id: string;
+  cell_type: "macro" | "small";
+  x_m: number;
+  y_m: number;
+  state: StationMode;
+  tx_power_dbm: number;
+  connected_devices: number;
+  resource_utilisation: number;
+  available_bandwidth_mhz: number;
+  offered_traffic_mbps: number;
+  throughput_mbps: number;
+  queue_mbit: number;
+  packet_loss_ratio: number;
+  latency_ms: number | null;
+  sinr_p10_db: number | null;
+  sinr_p50_db: number | null;
+  power_w: number;
+  backhaul_utilisation: number;
+  health_reading: number | null;
+  temperature_c: number | null;
+}
+
+/** Column-oriented: entry i of every array describes the same device. */
+export interface Devices {
+  device_id: string[];
+  device_type: string[];
+  priority: number[];
+  x_m: number[];
+  y_m: number[];
+  base_station_id: string[];
+  service_available: boolean[];
+}
+
+export interface Frame {
+  simulation: SimulationState;
+  base_stations: Station[];
+  devices: Devices | null;
+}
+
+export interface NetworkRow {
+  timestamp_s: number;
+  active_base_stations: number;
+  sleeping_base_stations: number;
+  failed_base_stations: number;
+  connected_devices: number;
+  availability: number;
+  critical_availability: number | null;
+  qos_satisfied_ratio: number;
+  offered_traffic_mbps: number;
+  throughput_mbps: number;
+  packet_loss_ratio: number;
+  latency_mean_ms: number | null;
+  latency_p95_ms: number | null;
+  power_w: number;
+  energy_efficiency_kbit_per_j: number;
+  handovers: number;
+  dropped_connections: number;
+}
+
+export interface LogEntry {
+  time_s: number;
+  type: string;
+  target: string;
+  detail: string;
+}
+
+export interface TopologyStation {
+  id: string;
+  cell_type: "macro" | "small";
+  x_m: number;
+  y_m: number;
+  min_tx_power_dbm: number;
+  max_tx_power_dbm: number;
+}
+
+export interface Topology {
+  run_id: string;
+  width_m: number;
+  height_m: number;
+  buildings: [number, number, number, number][];
+  base_stations: TopologyStation[];
+}
+
+export interface Coverage {
+  columns: number;
+  rows: number;
+  server: number[];
+  sinr_db: (number | null)[];
+}
+
+export type SimulationEvent = {
+  type: string;
+  time_s: number;
+  duration_s?: number | null;
+  target?: string;
+  [key: string]: unknown;
+};
+
+/** Only the parts of the configuration that the interface edits; the rest passes through. */
+export interface Config {
+  name: string;
+  description: string;
+  seed: number;
+  duration_s: number;
+  warmup_s: number;
+  radio: { profile: string; [key: string]: unknown };
+  topology: {
+    layout: string;
+    num_macro: number;
+    num_small: number;
+    inter_site_distance_m: number;
+    [key: string]: unknown;
+  };
+  devices: {
+    classes: Record<string, { count: number; on_rate_mbps: number; [key: string]: unknown }>;
+    [key: string]: unknown;
+  };
+  traffic: { scale: number; daily_amplitude: number; [key: string]: unknown };
+  events: SimulationEvent[];
+  [key: string]: unknown;
+}
+
+export interface Preset {
+  id: string;
+  name: string;
+  description: string;
+  config: Config;
+}
+
+export interface SavedScenario {
+  id: number;
+  name: string;
+  config: Config;
+  updated_at: string;
+}
+
+export interface StoredRun {
+  id: string;
+  name: string;
+  seed: number;
+  status: Status;
+  created_at: string;
+  simulated_s: number;
+  manual_actions: number;
+  summary: Record<string, number | null> | null;
+}

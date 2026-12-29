@@ -1,18 +1,44 @@
-.PHONY: setup run test lint format benchmark clean
+.PHONY: setup setup-node build serve dev run test e2e lint format benchmark clean
+
+# Prefer the project-local Node.js when it exists
+export PATH := $(CURDIR)/.nodeenv/bin:$(PATH)
+NPM := npm --prefix frontend
 
 setup:      ## Create .venv and install locked dependencies (requires uv)
 	uv sync --all-extras
 
+setup-node: ## Install Node.js inside the project (skip if Node.js >= 22 is installed)
+	uvx nodeenv --node=26.15.1 --prebuilt --force .nodeenv
+
+frontend/node_modules: frontend/package-lock.json
+	$(NPM) ci
+	touch $@
+
+build: frontend/node_modules  ## Build the dashboard
+	$(NPM) run build
+
+serve: build  ## Serve the API and the dashboard at http://127.0.0.1:8000
+	uv run aether6 serve
+
+dev: frontend/node_modules    ## Dashboard with hot reload at :5173; needs `uv run aether6 serve` too
+	$(NPM) run dev
+
 run:        ## Run the default scenario and save results under runs/
 	uv run aether6 run --config configs/default.yaml
 
-test:
+test: frontend/node_modules
 	uv run pytest
+	$(NPM) test
 
-lint:
+e2e: build  ## Browser tests; uses the installed Google Chrome
+	$(NPM) run e2e
+
+lint: frontend/node_modules
 	uv run ruff check backend scripts
 	uv run ruff format --check backend scripts
 	uv run mypy
+	$(NPM) run lint
+	$(NPM) run typecheck
 
 format:
 	uv run ruff check --fix backend scripts

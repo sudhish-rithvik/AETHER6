@@ -17,3 +17,7 @@ reports/
 
 # Project-local Node.js (make setup-node)
 .nodeenv/
+
+# Browser test output
+frontend/test-results/
+frontend/playwright-report/
