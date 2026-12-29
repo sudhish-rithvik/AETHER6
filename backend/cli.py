@@ -12,8 +12,8 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
-from .controllers.base import CONTROLLERS, ControlLoop, make_controller
-from .controllers.variants import ALL
+from .controllers.base import ControlLoop
+from .controllers.variants import ALL, build
 from .simulation.config import RadioConfig, SimulationConfig, load_config
 from .simulation.engine import SimulationEngine
 from .simulation.recorder import RunRecorder
@@ -58,7 +58,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--out", type=Path, default=Path("runs"), help="results folder (runs/)")
     run.add_argument("--format", choices=["csv", "parquet"], default="csv")
     run.add_argument("--no-save", action="store_true", help="print the summary only")
-    run.add_argument("--controller", choices=CONTROLLERS, default="none")
+    run.add_argument("--controller", choices=ALL, default="none")
     run.add_argument("--quiet", action="store_true", help="no live progress")
     run.set_defaults(handler=_run)
 
@@ -343,7 +343,7 @@ def _compare(args: argparse.Namespace) -> int:
 def _run(args: argparse.Namespace) -> int:
     config = _load(args)
     engine = SimulationEngine(config)
-    loop = ControlLoop(engine, make_controller(args.controller, config))
+    loop = ControlLoop(engine, build(args.controller, config))
     recorder = None if args.no_save else RunRecorder(engine, args.out, args.format)
     print(
         f"{config.name}: {len(engine.stations)} base stations, {len(engine.devices)} devices, "

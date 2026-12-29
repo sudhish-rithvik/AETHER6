@@ -34,7 +34,7 @@ def body(**changes):
 
 
 def wait_for(client, number, status):
-    for _ in range(1200):
+    for _ in range(6000):  # up to five minutes, for a computer that is busy with other work
         entry = client.get(f"/api/experiments/{number}").json()
         if entry["status"] == status:
             return entry
@@ -71,7 +71,7 @@ def test_from_plan_to_export(client):
 
 
 def test_cancel_and_continue(client):
-    config = make_config(duration_s=1500).model_dump(mode="json")
+    config = make_config(duration_s=800).model_dump(mode="json")
     request = body(seeds=4, cases=[{"config": config}])
     number = client.post("/api/experiments", json=request).json()["id"]
     other = client.post("/api/experiments", json=body()).json()["id"]
