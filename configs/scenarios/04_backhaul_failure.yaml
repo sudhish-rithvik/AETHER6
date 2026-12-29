@@ -1,0 +1,5 @@
+name: backhaul_failure
+description: Backhaul of BS-003 drops to 2 % of capacity, then goes down entirely (spec scenario 4)
+events:
+  - {type: backhaul_degradation, target: BS-003, capacity_factor: 0.02, time_s: 150, duration_s: 150}
+  - {type: backhaul_degradation, target: BS-003, capacity_factor: 0.0, time_s: 300, duration_s: 100}

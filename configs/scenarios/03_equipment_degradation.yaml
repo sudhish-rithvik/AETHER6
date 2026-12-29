@@ -1,0 +1,4 @@
+name: equipment_degradation
+description: Health of BS-002 declines over 200 s until it fails; repaired at 500 s (spec scenario 3)
+events:
+  - {type: bs_degradation, target: BS-002, time_s: 150, time_to_failure_s: 200, duration_s: 350}

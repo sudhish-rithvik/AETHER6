@@ -1,0 +1,5 @@
+name: noisy_sensors
+description: Equipment degradation seen through very noisy sensors (telemetry part of spec scenario 8)
+health: {health_sensor_noise: 0.25, temperature_noise_c: 8}
+events:
+  - {type: bs_degradation, target: BS-002, time_s: 150, time_to_failure_s: 200, duration_s: 350}

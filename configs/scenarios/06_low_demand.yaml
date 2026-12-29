@@ -1,0 +1,7 @@
+name: low_demand
+description: Demand falls to 10 % and three outer sites sleep on a fixed schedule (spec scenario 6)
+traffic: {scale: 0.1}
+events:
+  - {type: bs_sleep, target: BS-002, time_s: 100, duration_s: 400}
+  - {type: bs_sleep, target: BS-004, time_s: 100, duration_s: 400}
+  - {type: bs_sleep, target: BS-006, time_s: 100, duration_s: 400}

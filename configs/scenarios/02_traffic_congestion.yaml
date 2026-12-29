@@ -1,0 +1,4 @@
+name: traffic_congestion
+description: Demand around the central site grows eightfold for 200 s (spec scenario 2)
+events:
+  - {type: traffic_scale, factor: 8, center: {x_m: 500, y_m: 500}, radius_m: 200, time_s: 200, duration_s: 200}

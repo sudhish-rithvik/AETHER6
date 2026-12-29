@@ -1,0 +1,4 @@
+name: interference
+description: An external 50 dBm in-band source appears near the central site (spec scenario 5)
+events:
+  - {type: interference, position: {x_m: 600, y_m: 500}, power_dbm: 50, time_s: 200, duration_s: 200}

@@ -1,0 +1,7 @@
+# Default scenario: 1 km x 1 km, 7 macro sites, 150 devices, 600 s.
+# Omitted settings use the defaults in backend/simulation/config.py.
+# See every resolved value with: uv run aether6 show-config --config configs/default.yaml
+name: default
+description: Hexagonal macro network at 3.5 GHz under normal operation
+seed: 42
+duration_s: 600

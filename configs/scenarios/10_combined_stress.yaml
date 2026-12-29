@@ -1,0 +1,9 @@
+name: combined_stress
+description: Surge, degradation, interference, backhaul loss and a sleeping site together (spec scenario 10)
+traffic: {scale: 2, daily_amplitude: 0.3}
+events:
+  - {type: bs_sleep, target: BS-005, time_s: 60, duration_s: 200}
+  - {type: bs_degradation, target: BS-002, time_s: 100, time_to_failure_s: 150, duration_s: 350}
+  - {type: traffic_scale, factor: 4, center: {x_m: 500, y_m: 500}, radius_m: 250, time_s: 200, duration_s: 200}
+  - {type: interference, position: {x_m: 350, y_m: 500}, power_dbm: 37, time_s: 250, duration_s: 150}
+  - {type: backhaul_degradation, target: BS-003, capacity_factor: 0.05, time_s: 300, duration_s: 150}

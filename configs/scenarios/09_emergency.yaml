@@ -1,0 +1,8 @@
+name: emergency
+description: 20 priority devices during a site failure and a demand surge (spec scenario 9)
+devices:
+  classes:
+    emergency: {count: 20}
+traffic: {scale: 2}
+events:
+  - {type: bs_failure, target: BS-001, time_s: 200, duration_s: 200}

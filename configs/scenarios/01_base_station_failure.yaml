@@ -1,0 +1,4 @@
+name: base_station_failure
+description: Sudden failure of the central site, repaired after 200 s (spec scenario 1)
+events:
+  - {type: bs_failure, target: BS-001, time_s: 200, duration_s: 200}

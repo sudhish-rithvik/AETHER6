@@ -1,0 +1,4 @@
+name: hetnet
+description: Three macro and four small cells, with 40 % of devices around two hotspots
+topology: {num_macro: 3, num_small: 4, inter_site_distance_m: 400}
+devices: {hotspot_fraction: 0.4}
