@@ -94,6 +94,8 @@ def test_differences_are_paired(finished):
           if r["case"] == "outage"}  # fmt: skip
     by_hand = 100 * sum(by["reactive", s] - by["none", s] for s in (1, 2)) / 2
     assert entry["proposed_minus"]["none"]["mean"] == pytest.approx(by_hand)
+    only = analyse([r for r in rows if r["controller"] == "none"], "reactive", ["none", "reactive"])
+    assert only["cases"]["outage"]["seeds"] == []  # an experiment that has just begun
     rows = [r for r in rows if r["id"] != "outage/none/2"]
     assert analyse(rows, "reactive")["cases"]["outage"]["seeds"] == [1]  # only complete pairs
 

@@ -3,19 +3,25 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 import yaml
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from backend.controllers.base import CONTROLLERS, Action, ActionKind
+from backend.controllers.variants import ALL, LEARNED
 from backend.digital_twin.counterfactual import Option
+from backend.experiments.benchmark import Plan
+from backend.experiments.report import LABELS
+from backend.rl.policy import FOLDER
 from backend.simulation.config import AnyEvent, SimulationConfig, load_config
 from backend.simulation.engine import SimulationEngine
 
 from ..database import RunRow, ScenarioRow, TelemetryRow, TwinEvaluationRow
+from ..experiments import Experiments, Unknown
 from ..service import SimulationService, clean, records
 
 router = APIRouter(prefix="/api")
@@ -459,6 +465,105 @@ def run_telemetry(request: Request, run_id: str, source: str = "network") -> lis
             TelemetryRow.run_id == run_id, TelemetryRow.source == source
         )
         return list(session.scalars(query.order_by(TelemetryRow.time_s)))
+
+
+# --- experiments ------------------------------------------------------------------------------
+
+
+class ExperimentCase(Body):
+    """A preset or a full configuration."""
+
+    preset: str | None = None
+    config: SimulationConfig | None = None
+    conditions: Literal["fixed", "random"] = "fixed"
+
+
+class ExperimentRequest(Body):
+    name: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    question: str = Field("", max_length=1000)
+    controllers: list[str] = Field(min_length=1, max_length=20)
+    proposed: str
+    first_seed: int = Field(1, ge=0)
+    seeds: int = Field(ge=1, le=200)
+    duration_s: float | None = Field(None, gt=0, description="Replaces that of every case")
+    cases: list[ExperimentCase] = Field(min_length=1, max_length=40)
+
+
+def _experiments(request: Request) -> Experiments:
+    found: Experiments = request.app.state.experiments
+    return found
+
+
+def _known(action: Callable[[int], Any], number: int) -> Any:
+    try:
+        return action(number)
+    except Unknown as error:
+        raise HTTPException(404, f"unknown experiment {number}") from error
+
+
+@router.post("/experiments", tags=["experiments"], status_code=201)
+def create_experiment(request: Request, body: ExperimentRequest) -> dict[str, Any]:
+    cases = []
+    for case in body.cases:
+        if (case.preset is None) == (case.config is None):
+            raise HTTPException(422, "each case needs either a preset or a config")
+        config = case.config or _presets(request).get(case.preset or "")
+        if config is None:
+            raise HTTPException(404, f"unknown preset {case.preset!r}")
+        values = config.model_dump(mode="json")
+        if body.duration_s is not None:
+            values["duration_s"] = body.duration_s
+        name = config.name + ("_random" if case.conditions == "random" else "")
+        cases.append({"name": name, "conditions": case.conditions, "config": values})
+    plan = Plan.model_validate(body.model_dump(exclude={"cases", "duration_s"}) | {"cases": cases})
+    return _experiments(request).create(plan)
+
+
+@router.get("/experiments", tags=["experiments"])
+def experiments(request: Request) -> list[dict[str, Any]]:
+    return _experiments(request).list()
+
+
+@router.get("/experiments/controllers", tags=["experiments"])
+def experiment_controllers() -> list[dict[str, str]]:
+    """Baselines, the full system, and versions of it with one part left out."""
+    trained = [n for n in LEARNED if (FOLDER / f"{n}.npz").is_file()]
+    usable = [n for n in ALL if n not in LEARNED or n in trained]
+    return [{"id": n, "label": LABELS.get(n, n)} for n in usable]
+
+
+@router.get("/experiments/{number}", tags=["experiments"])
+def experiment(request: Request, number: int) -> dict[str, Any]:
+    return dict(_known(_experiments(request).get, number))
+
+
+@router.post("/experiments/{number}/start", tags=["experiments"])
+def start_experiment(request: Request, number: int) -> dict[str, Any]:
+    return dict(_known(_experiments(request).start, number))
+
+
+@router.post("/experiments/{number}/cancel", tags=["experiments"])
+def cancel_experiment(request: Request, number: int) -> dict[str, Any]:
+    return dict(_known(_experiments(request).cancel, number))
+
+
+@router.delete("/experiments/{number}", tags=["experiments"], status_code=204)
+def delete_experiment(request: Request, number: int) -> None:
+    _known(_experiments(request).delete, number)
+
+
+@router.get("/experiments/{number}/results", tags=["experiments"])
+def experiment_results(request: Request, number: int) -> dict[str, Any]:
+    """Means, spreads and paired differences over the runs finished so far."""
+    return dict(clean(_known(_experiments(request).results, number)))
+
+
+@router.get("/experiments/{number}/export", tags=["experiments"])
+def export_experiment(request: Request, number: int) -> Response:
+    data = _known(_experiments(request).export, number)
+    name = f"aether6-experiment-{number}.zip"
+    headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+    return Response(data, media_type="application/zip", headers=headers)
 
 
 def load_presets(folder: Any) -> dict[str, SimulationConfig]:

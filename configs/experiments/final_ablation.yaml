@@ -1,0 +1,10 @@
+# The full system with one part taken out, under the conditions of the main experiment.
+name: final_ablation
+question: Which parts of Aether6 contribute to its result?
+controllers: [aether6, no-prediction, no-verification, no-uncertainty, no-loss, margin-70]
+proposed: aether6
+first_seed: 201
+seeds: 40
+cases:
+  - {scenario: default.yaml, name: random, conditions: random}
+  - {scenario: default.yaml, name: random_cascades, conditions: random, set: {overload: {enabled: true}}}

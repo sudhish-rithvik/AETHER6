@@ -3,6 +3,9 @@ import type {
   Coverage,
   Dependencies,
   Evaluation,
+  Experiment,
+  ExperimentRequest,
+  ExperimentResults,
   ModelReport,
   Preset,
   SavedScenario,
@@ -79,4 +82,11 @@ export const api = {
   dependencies: () => call<Dependencies | null>("GET", "/twin/dependencies"),
   savings: () => call<Savings | null>("GET", "/energy/recommendations"),
   runs: () => call<StoredRun[]>("GET", "/runs"),
+  experimentControllers: () =>
+    call<{ id: string; label: string }[]>("GET", "/experiments/controllers"),
+  createExperiment: (body: ExperimentRequest) => call<Experiment>("POST", "/experiments", body),
+  experiment: (id: number, verb: "start" | "cancel") => call("POST", `/experiments/${id}/${verb}`),
+  deleteExperiment: (id: number) => call("DELETE", `/experiments/${id}`),
+  experimentResults: (id: number) =>
+    call<ExperimentResults>("GET", `/experiments/${id}/results`),
 };

@@ -1,0 +1,12 @@
+# Main experiment, see docs/experiment_protocol.md. Faults and demand are drawn anew for each seed.
+name: final_random
+question: >-
+  Does Aether6 keep more devices satisfied than the baselines under random faults and demand, and
+  does checking for further failures save more energy than a fixed margin at equal quality?
+controllers: [none, reactive, predictive, energy, no-uncertainty, unified, aether6, margin-50, margin-25, dqn, ppo]
+proposed: aether6
+first_seed: 201
+seeds: 40
+cases:
+  - {scenario: default.yaml, name: random, conditions: random}
+  - {scenario: default.yaml, name: random_cascades, conditions: random, set: {overload: {enabled: true}}}

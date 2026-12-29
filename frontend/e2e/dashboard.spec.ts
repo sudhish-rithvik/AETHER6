@@ -11,7 +11,7 @@ let problems: string[];
 test.beforeEach(({ page }) => {
   problems = [];
   page.on("pageerror", (e) => problems.push(e.message));
-  page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && problems.push(`${m.text()} ${m.location().url}`));
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
@@ -177,7 +177,7 @@ test("scenario files are checked on import", async ({ page }) => {
 
 test("the layout fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const pages = ["network", "healing", "predictions", "twin", "energy", "scenarios", "logs"];
+  const pages = ["network", "healing", "predictions", "twin", "energy", "scenarios", "experiments", "logs"];
   for (const path of ["/", ...pages.map((p) => `/#/${p}`)]) {
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();
@@ -186,4 +186,38 @@ test("the layout fits a phone", async ({ page }) => {
     );
     expect(overflow, path).toBeLessThanOrEqual(0);
   }
+});
+
+test("plan an experiment, watch it finish, compare the controllers and export", async ({ page }) => {
+  await page.goto("/#/experiments");
+  await page.getByLabel(/^Name/).fill("e2e_experiment");
+  await page.getByRole("checkbox", { name: "backhaul failure" }).check();
+  await page.getByRole("checkbox", { name: "B: fixed rules" }).check();
+  await page.getByRole("checkbox", { name: "Aether6", exact: true }).uncheck();
+  await expect(page.getByRole("button", { name: "Start runs" })).toBeDisabled();
+  await page.getByLabel("Compare the others with").selectOption({ label: "B: fixed rules" });
+  await page.getByLabel("Seeds", { exact: true }).fill("2");
+  await page.getByLabel("Duration (s)").fill("150");
+  await page.getByRole("button", { name: "Start 4 runs" }).click();
+  const list = page.getByRole("region", { name: "Experiments", exact: true });
+  await expect(list).toContainText("Finished, 4 of 4 runs", { timeout: 30_000 });
+
+  const results = page.getByRole("region", { name: "backhaul failure" });
+  await expect(results).toContainText("2 of 2 seeds complete");
+  await expect(results).toContainText("vs A: no control");
+  await page.getByLabel("Metric").selectOption({ label: "Mean power, W" });
+  await expect(results).toContainText("Mean power, W");
+  await shoot(page, "experiments");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export as ZIP" }).click();
+  expect((await download).suggestedFilename()).toBe("aether6-experiment-1.zip");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await list.getByRole("button", { name: /^Delete e2e_experiment/ }).click();
+  await expect(list).toContainText("No experiments yet.");
 });

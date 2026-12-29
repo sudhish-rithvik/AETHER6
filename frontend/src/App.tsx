@@ -10,9 +10,9 @@ const Predictions = lazy(() => import("./pages/Predictions"));
 const Twin = lazy(() => import("./pages/Twin"));
 const Energy = lazy(() => import("./pages/Energy"));
 const Scenarios = lazy(() => import("./pages/Scenarios"));
+const Experiments = lazy(() => import("./pages/Experiments"));
 const Logs = lazy(() => import("./pages/Logs"));
 
-// Pages for later phases are added together with the features they show
 const PAGES = [
   ["/", "Overview", Overview],
   ["/network", "Live network", LiveNetwork],
@@ -21,6 +21,7 @@ const PAGES = [
   ["/twin", "Digital twin", Twin],
   ["/energy", "Energy", Energy],
   ["/scenarios", "Scenarios", Scenarios],
+  ["/experiments", "Experiments", Experiments],
   ["/logs", "Logs and runs", Logs],
 ] as const;
 

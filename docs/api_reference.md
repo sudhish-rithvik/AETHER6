@@ -17,6 +17,11 @@ does not show.
 - The unified controller acts by itself or only recommends (`PUT /api/healing/mode`). A proposal is
   carried out with `POST /api/healing/execute`, and the newest decision undone with
   `POST /api/healing/rollback`.
+- Experiments run in the background, one at a time, next to the live simulation. `POST
+  /api/experiments` stores a plan, `/start` begins or continues it, `/cancel` keeps the finished
+  runs, `/results` compares the runs finished so far, and `/export` returns a ZIP file with the plan,
+  every run, tables and figures. At most 2000 runs per experiment; larger ones belong on the
+  [command line](experiment_protocol.md).
 - Errors: 409 the command does not fit the current state, 422 invalid input, 403 request from a
   foreign web page, 400 unexpected host name.
 
@@ -30,6 +35,7 @@ does not show.
 | `/ws/twin` | `{run_id, twin}`: error, confidence and all checks of the digital twin, after every check |
 | `/ws/predictions` | `{run_id, predictions}`: the latest predictions, or null (no models, or first minute of a run) |
 | `/ws/healing` | `{run_id, incidents, actions}`: all incidents whenever one changes, and new actions |
+| `/ws/experiments` | `{experiments}`: every experiment with its progress, whenever something changes |
 
 A changed `run_id` means that a new run has replaced the old one.
 
@@ -42,6 +48,8 @@ Environment variables, all optional:
 | `AETHER6_HOST`, `AETHER6_PORT` | `127.0.0.1`, `8000` | Where to listen |
 | `AETHER6_DATABASE` | `runs/aether6.db` | SQLite file |
 | `AETHER6_MODELS` | `models/default` | Trained prediction models |
+| `AETHER6_EXPERIMENTS` | `runs/experiments` | Results of experiments |
+| `AETHER6_EXPERIMENT_JOBS` | half of the cores | Runs at the same time |
 | `AETHER6_REFRESH_HZ` | `5` | Live updates per second (1 to 20) |
 | `AETHER6_KEPT_RUNS` | `20` | Older runs are deleted |
 | `AETHER6_ALLOWED_ORIGINS` | the development server | Web pages allowed to use the API |

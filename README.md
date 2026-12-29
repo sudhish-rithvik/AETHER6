@@ -28,6 +28,7 @@ make run
 | `uv run aether6 run --config configs/scenarios/04_backhaul_failure.yaml --controller reactive` | Run with self-healing |
 | `uv run aether6 compare --config configs/scenarios/12_failure_during_sleep.yaml --seeds 8` | Compare controllers on the same seeds |
 | `uv run aether6 show-config --config configs/default.yaml` | Print every resolved setting |
+| `uv run aether6 experiment configs/experiments/smoke.yaml` | Run a planned experiment and write its report; also on the Experiments page |
 | `uv run aether6 twin-accuracy` | Measure how well the digital twin foresees the effect of actions |
 | `uv run aether6 ray-trace` / `export-usd` / `compute` | Optional [NVIDIA and compute tools](docs/nvidia_integration.md) |
 | `make models` | Simulate training data and train the prediction models (less than 10 minutes) |
@@ -72,6 +73,8 @@ A telemetry row stamped `t` covers the interval that ends at `t`.
 - [NVIDIA and compute integration](docs/nvidia_integration.md)
 - [Unified controller](docs/unified_controller.md): how it decides, results against the fixed rules
 - [Digital twin](docs/digital_twin.md): what it may know, how it checks itself, measured accuracy
+- [Installation](docs/installation.md) and [contributing](CONTRIBUTING.md)
+- [Protocol of the final benchmark](docs/experiment_protocol.md)
 - [Limitations](docs/limitations.md): read this before using any number
 - [Research methodology](docs/research_methodology.md) and [novelty hypotheses](docs/novelty_hypotheses.md)
 

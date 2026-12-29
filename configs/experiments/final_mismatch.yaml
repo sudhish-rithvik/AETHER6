@@ -1,0 +1,19 @@
+# The digital twin believes in a simple path loss formula, while the network follows a ray-traced map.
+# Needs the map first (extra `sionna`):
+#   uv run aether6 ray-trace --config configs/default.yaml --name city
+#     --set topology.buildings.layout=manhattan --set topology.buildings.count=8
+name: final_mismatch
+question: How much does Aether6 lose if its twin has the wrong propagation model?
+controllers: [none, reactive, energy, aether6, margin-50]
+proposed: aether6
+first_seed: 201
+seeds: 20
+cases:
+  - scenario: default.yaml
+    name: same_formula
+    conditions: random
+    set: {topology: {buildings: {layout: manhattan, count: 8}}}
+  - scenario: default.yaml
+    name: ray_traced
+    conditions: random
+    set: {topology: {buildings: {layout: manhattan, count: 8}}, radio: {loss_map: city}}

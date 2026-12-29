@@ -21,6 +21,7 @@ from backend.intelligence.registry import Predictor
 
 from .api import routes, streams
 from .database import Database
+from .experiments import Experiments
 from .service import Conflict, SimulationService
 from .settings import Settings
 
@@ -67,10 +68,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         service = SimulationService(database, settings.kept_runs, settings.max_links, predictor)
         app.state.settings, app.state.database = settings, database
         app.state.service = service
+        app.state.experiments = experiments = Experiments(
+            database, settings.experiments, settings.experiment_jobs, settings.max_links
+        )
         app.state.presets = routes.load_presets(settings.scenarios)
         service.create(app.state.presets["default"])
         yield
         service.shutdown()
+        experiments.shutdown()
         database.close()
 
     app = FastAPI(

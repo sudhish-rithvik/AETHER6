@@ -23,6 +23,7 @@ UNIFIED: dict[str, UnifiedSettings] = {
     "no-uncertainty": replace(FULL, cautious=False),  # baseline E
     "no-prediction": replace(FULL, predictive=False),
     "no-verification": replace(FULL, verify=False),
+    "no-loss": replace(FULL, weights=replace(FULL.weights, loss=0.0)),
     "margin-70": _energy(reserve="none"),  # only the common load limit of 70 %
     "margin-50": _energy(reserve="margin", margin_load=0.5),
     "margin-35": _energy(reserve="margin", margin_load=0.35),

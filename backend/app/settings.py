@@ -19,6 +19,8 @@ class Settings:
     scenarios: Path = ROOT / "configs"
     frontend: Path = ROOT / "frontend/dist"
     models: Path = ROOT / "models/default"
+    experiments: Path = ROOT / "runs/experiments"
+    experiment_jobs: int = max((os.cpu_count() or 2) // 2, 1)  # leaves room for the dashboard
     refresh_hz: float = 5.0
     kept_runs: int = 20
     # Upper bound on devices x base stations accepted over the API, to protect memory
@@ -33,6 +35,8 @@ class Settings:
             ("port", int),
             ("database", Path),
             ("models", Path),
+            ("experiments", Path),
+            ("experiment_jobs", int),
             ("refresh_hz", float),
             ("kept_runs", int),
         ):

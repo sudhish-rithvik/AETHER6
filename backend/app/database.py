@@ -140,6 +140,33 @@ class TwinEvaluationRow(Base):
     result: Mapped[dict[str, Any]]
 
 
+class ExperimentRow(Base):
+    __tablename__ = "experiments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    plan: Mapped[dict[str, Any]]
+    status: Mapped[str]
+    error: Mapped[str | None]
+    finished: Mapped[int] = mapped_column(default=0)
+    total: Mapped[int]
+    created_at: Mapped[str] = mapped_column(default=_now)
+
+
+class ExperimentResultRow(Base):
+    """One run. Everything else about it is in the experiment's `runs.jsonl`."""
+
+    __tablename__ = "experiment_results"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    experiment_id: Mapped[int] = mapped_column(
+        ForeignKey("experiments.id", ondelete="CASCADE"), index=True
+    )
+    case: Mapped[str]
+    controller: Mapped[str]
+    seed: Mapped[int]
+    config_sha256: Mapped[str]
+    metrics: Mapped[dict[str, Any]]
+
+
 class Database:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

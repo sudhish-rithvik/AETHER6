@@ -89,7 +89,7 @@ page shows a feature that does not exist yet.
 | 9 | Default demand loads cells to roughly 13-28 % | The first default (about 600 Mbit/s) saturated the network, so "normal" operation was already congested |
 | 10 | NetworkX, SimPy and pandas are not dependencies | Nothing needs them |
 | 11 | SQLite in one file | A single local user; nothing to install or operate |
-| 12 | A single simulation at a time in the server | Enough for one user; experiments run through the command line, in parallel |
+| 12 | A single live simulation at a time in the server | Enough for one user. Experiments run next to it in processes of their own |
 | 13 | A 2D map, no 3D view | It shows everything measured so far. 3D would cost much and explain little |
 | 14 | Small components of our own instead of shadcn/ui | The interface needs five of them |
 | 15 | The reactive baseline was tuned until each response was at least defensible | A weak baseline would flatter every later controller |
@@ -100,6 +100,7 @@ page shows a feature that does not exist yet.
 | 20 | The live twin makes at most one forecast per real second | Its checks slowed a run at 50x speed down to 15x. Experiments keep every check |
 | 21 | Overload failures exist in the simulator, but only on request, and the twin does not know the rule | Cascades need a cause. Giving the twin the exact rule would flatter it |
 | 22 | The fixed rules are always one of the options, and take over when the twin is out of step | The controller then has a sound default instead of doing nothing |
+| 23 | Experiments write one line per finished run to a file, and the database only keeps an index | An interruption costs one run, and the server and the command line share one format |
 
 Decisions 8 and 9 were changed after inspecting results; the earlier values are recorded here
 because they affect comparability.

@@ -3,6 +3,7 @@ import { describeError } from "./services/api";
 import { activeEvents, clock, describeLog, number, percent } from "./services/format";
 import { useNetwork } from "./stores/network";
 import type { Frame, LogEntry, NetworkRow } from "./types/api";
+import { signed, verdict } from "./visualization/Intervals";
 import { sinrColour } from "./visualization/scale";
 import { clampView, zoomAt } from "./visualization/view";
 
@@ -80,5 +81,17 @@ describe("live data", () => {
     useNetwork.getState().applyRows("a", Array.from({ length: 5000 }, (_, i) => row(i)));
     expect(useNetwork.getState().rows).toHaveLength(3600);
     expect(useNetwork.getState().rows.at(-1)?.timestamp_s).toBe(4999);
+  });
+});
+
+describe("experiment results", () => {
+  const d = { mean: 2, low: 1, high: 3, n: 8, p: 0.001, p_adjusted: 0.01 };
+  it("needs significance after the correction, and knows which direction is good", () => {
+    expect(verdict(d, 1)).toBe("better");
+    expect(verdict(d, -1)).toBe("worse");
+    expect(verdict({ ...d, p_adjusted: 0.05 }, 1)).toBe("unclear");
+  });
+  it("shows the sign of a difference", () => {
+    expect([signed(1.234, 2), signed(-3, 0), signed(0, 0)]).toEqual(["+1.23", "-3", "0"]);
   });
 });

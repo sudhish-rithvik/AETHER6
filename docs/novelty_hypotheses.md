@@ -16,6 +16,24 @@ Found through OpenAlex. Only abstracts were read, so this list is incomplete and
 | Yu et al., *Digital Twin Driven Service Self-Healing With Graph Neural Networks in 6G Edge Networks*, JSAC 2023, [doi](https://doi.org/10.1109/JSAC.2023.3310063) | Anomaly detection and service redeployment with a twin and graph models | 16.6, unified framework |
 | Wang, Pan, Liu, *Digital Twin-Driven Self-healing Framework for Cellular Networks...*, IEEE IoT Journal 2026, [doi](https://doi.org/10.1109/JIOT.2026.3768855) | No abstract available; the title overlaps directly. **Read in full first** | Unified framework |
 
+## Second pass: energy saving under failures (2026-12-29)
+
+Eight combinations of {cell sleep, energy saving} with {failure, survivability, margin, cascade, risk,
+twin} in OpenAlex gave 125 titles, four of {adaptive horizon} with networks gave 119. All titles and the
+abstracts below were read, no full texts. Patents have not been searched.
+
+| Work | What its abstract describes | Difference to this project |
+|---|---|---|
+| Masoudi et al., *Digital Twin Assisted Risk-Aware Sleep Mode Management Using Deep Q-Networks*, IEEE TVT 2022, [doi](https://doi.org/10.1109/TVT.2022.3206498) | A twin estimates the risk that sleep modes of one station delay users, and sleep is stopped above a threshold | The risk comes from traffic, not from failures of other stations. **Closest work on 16.4** |
+| Tian et al., *Joint Optimization of Survivability and Energy Efficiency in 5G C-RAN With mm-Wave Based RRH*, IEEE Access 2020, [doi](https://doi.org/10.1109/ACCESS.2020.2997396) | Placement of radio heads so that backhaul failures can be bypassed while links are switched off | Combines survivability and energy already, but at planning time and for the backhaul |
+| Luna et al., *A robust approach to the cell switch-off problem in 5G ultradense networks*, HPCS 2019, [doi](https://doi.org/10.1109/HPCS48598.2019.9188085) | Switch-off plans that tolerate errors in the traffic estimate, by Monte Carlo sampling | Robust against demand, not against failures |
+| Kumagai et al., *Wireless base station sleep mode control for energy saving with network congestion avoidance and network outage suppression*, IEICE Tech. Rep. 2011 | No abstract available; the title may overlap. **Read in full** | Unknown |
+| Jawad et al., *A Runtime Safety Copilot for AI-Native O-RAN*, IEEE Access 2026, [doi](https://doi.org/10.1109/ACCESS.2026.3686132) | Checks AI actions against limits before execution, with rollback | Overlaps with the safety layer and rollback (16.2, 16.6) |
+
+No work was found that, during operation, simulates the failure of a further station before it lets one
+sleep. That is the absence of a hit in one database, not proof of novelty. Adaptive horizons are common in
+model predictive control of vehicles and robots; none was found for self-healing networks.
+
 ## Assessment
 
 Testing actions in a twin before applying them, and gating them on calibrated confidence, are already
@@ -25,9 +43,9 @@ published. Presenting either as the main novelty is unlikely to survive review.
 |---|---|
 | 16.1 Confidence-aware intervention | Closely matched by OpenTwin |
 | 16.2 Counterfactual verification of actions | Published in several forms |
-| 16.3 Preventing secondary failures caused by the recovery itself | **No close match in this first pass; most promising** |
-| 16.4 Joint energy and reliability control | Partly matched; the interaction with 16.3 looks open |
-| 16.5 Adaptive prediction horizon | Not searched yet |
+| 16.3 Preventing secondary failures caused by the recovery itself | No close match for the sleeping case, but the effect was not better than a fixed margin so far ([energy saving](energy.md)) |
+| 16.4 Joint energy and reliability control | Matched in parts by Masoudi et al. and Tian et al.; the interaction with 16.3 looks open |
+| 16.5 Adaptive prediction horizon | Known from model predictive control; tested by `aether6 horizon` |
 | 16.6 Closed-loop validation of interventions | Partly matched |
 
 ## Suggested direction (to be tested)

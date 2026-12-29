@@ -31,7 +31,11 @@ def load(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, 
     rows = read_runs(folder)
     if not rows:
         raise ValueError(f"{folder} has no finished runs yet")
-    return manifest, rows, analyse(rows, manifest["plan"]["proposed"])
+    return (
+        manifest,
+        rows,
+        analyse(rows, manifest["plan"]["proposed"], manifest["plan"]["controllers"]),
+    )
 
 
 def write(folder: Path, figures: bool = True) -> list[Path]:

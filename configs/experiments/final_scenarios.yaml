@@ -1,0 +1,21 @@
+# The published scenarios, including those in which control can hardly help.
+name: final_scenarios
+question: In which situations does Aether6 help, and in which does it harm?
+controllers: [none, reactive, predictive, energy, no-uncertainty, aether6, margin-50]
+proposed: aether6
+first_seed: 201
+seeds: 10
+cases:
+  - {scenario: scenarios/01_base_station_failure.yaml}
+  - {scenario: scenarios/02_traffic_congestion.yaml}
+  - {scenario: scenarios/03_equipment_degradation.yaml}
+  - {scenario: scenarios/04_backhaul_failure.yaml}
+  - {scenario: scenarios/05_interference.yaml}
+  - {scenario: scenarios/07_multiple_failures.yaml}
+  - {scenario: scenarios/09_emergency.yaml}
+  - {scenario: scenarios/10_combined_stress.yaml}
+  - {scenario: scenarios/12_failure_during_sleep.yaml}
+  - {scenario: scenarios/13_cascade.yaml}
+  - {scenario: scenarios/14_quiet_night.yaml}
+  - {scenario: scenarios/15_waking_city.yaml}
+  - {scenario: scenarios/16_failure_at_night.yaml}

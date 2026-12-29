@@ -314,3 +314,61 @@ export interface StoredRun {
   manual_actions: number;
   summary: Record<string, number | null> | null;
 }
+
+export type ExperimentStatus =
+  | "created"
+  | "running"
+  | "cancelling"
+  | "cancelled"
+  | "interrupted"
+  | "finished"
+  | "failed";
+
+export interface Experiment {
+  id: number;
+  name: string;
+  status: ExperimentStatus;
+  error: string | null;
+  finished: number;
+  total: number;
+  created_at: string;
+  controllers: string[];
+  proposed: string;
+  cases: string[];
+  seeds: number;
+  first_seed: number;
+}
+
+export interface ExperimentRequest {
+  name: string;
+  question: string;
+  controllers: string[];
+  proposed: string;
+  first_seed: number;
+  seeds: number;
+  duration_s: number | null;
+  cases: { preset: string; conditions: "fixed" | "random" }[];
+}
+
+export interface Difference {
+  mean: number;
+  low: number;
+  high: number;
+  n: number;
+  p: number;
+  p_adjusted: number;
+}
+
+export interface MetricResult {
+  controllers: Record<string, { mean: number; sd: number | null; n: number }>;
+  proposed_minus: Record<string, Difference>;
+}
+
+export interface ExperimentResults {
+  proposed: string;
+  controllers: string[];
+  git_commit: string | null;
+  labels: Record<string, string>;
+  metrics: Record<string, { label: string; unit: string; better: 1 | -1 }>;
+  cases: Record<string, { seeds: number[]; metrics: Record<string, MetricResult> }>;
+}

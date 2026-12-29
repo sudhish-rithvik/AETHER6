@@ -4,6 +4,7 @@ import type {
   ControllerAction,
   Decision,
   Devices,
+  Experiment,
   Frame,
   Incident,
   LogEntry,
@@ -35,6 +36,7 @@ interface NetworkStore {
   autonomous: boolean;
   predictions: Predictions | null;
   twin: TwinState | null;
+  experiments: Experiment[];
   notice: string | null;
   applyFrame: (frame: Frame) => void;
   applyRows: (runId: string, rows: NetworkRow[]) => void;
@@ -60,6 +62,7 @@ export const useNetwork = create<NetworkStore>()((set) => ({
   autonomous: true,
   predictions: null,
   twin: null,
+  experiments: [],
   notice: null,
   applyFrame: (frame) =>
     set((state) => {
@@ -182,6 +185,11 @@ export function connect(): () => void {
     "/ws/twin",
     () => {},
     (m: { twin: TwinState | null }) => useNetwork.setState({ twin: m.twin }),
+  );
+  open(
+    "/ws/experiments",
+    () => {},
+    (m: { experiments: Experiment[] }) => useNetwork.setState({ experiments: m.experiments }),
   );
   return () => {
     closed = true;

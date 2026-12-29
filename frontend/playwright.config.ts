@@ -5,6 +5,7 @@ import { defineConfig } from "@playwright/test";
 
 const PORT = 8017;
 const HOST = `http://127.0.0.1:${PORT}`;
+const DATA = mkdtempSync(join(tmpdir(), "aether6-e2e-"));
 
 // Tests drive the real server with the built interface, and never touch the user's database
 export default defineConfig({
@@ -18,12 +19,14 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
   },
   webServer: {
-    command: "uv run aether6 serve",
+    command: "uv run --no-sync aether6 serve",
     cwd: "..",
     url: `${HOST}/api/simulation/status`,
     env: {
       AETHER6_PORT: String(PORT),
-      AETHER6_DATABASE: join(mkdtempSync(join(tmpdir(), "aether6-e2e-")), "test.db"),
+      AETHER6_DATABASE: join(DATA, "test.db"),
+      AETHER6_EXPERIMENTS: join(DATA, "experiments"),
+      AETHER6_EXPERIMENT_JOBS: "2",
     },
   },
 });

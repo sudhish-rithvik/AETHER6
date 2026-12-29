@@ -106,6 +106,14 @@ def _parser() -> argparse.ArgumentParser:
     report.add_argument("folder", type=Path)
     report.set_defaults(handler=_report)
 
+    horizon = commands.add_parser("horizon", help="test whether adapting the look-ahead pays off")
+    horizon.add_argument("--configs", type=Path, default=Path("configs"))
+    horizon.add_argument("--seed", type=int, default=101, help="first seed")
+    horizon.add_argument("--seeds", type=int, default=8)
+    horizon.add_argument("--jobs", type=int, default=0)
+    horizon.add_argument("--out", type=Path, default=Path("reports/horizon.json"))
+    horizon.set_defaults(handler=_horizon)
+
     twin = commands.add_parser("twin-accuracy", help="compare the twin's what-ifs with the truth")
     twin.add_argument("--configs", type=Path, default=Path("configs"))
     twin.add_argument("--seeds", type=int, default=8)
@@ -263,6 +271,28 @@ def _report(args: argparse.Namespace) -> int:
 
     for path in write(args.folder):
         print(f"Saved {path}")
+    return 0
+
+
+def _horizon(args: argparse.Namespace) -> int:
+    from .experiments.horizon import study
+
+    if args.seeds < 4:
+        raise ValueError("--seeds must be at least 4: one half chooses, the other half measures")
+    result = study(args.configs, range(args.seed, args.seed + args.seeds), args.jobs)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(result, indent=1), encoding="utf-8")
+    print("Simulated. Points of satisfied devices lost against the best option, by horizon\n")
+    for over, r in result["judged_over_s"].items():
+        losses = "  ".join(f"{h} s: {v:.2f}" for h, v in r["mean_loss"].items())
+        print(f"Judged over {over} s, {r['decisions']} decisions:  {losses}")
+        print(f"  best fixed horizon {r['best_fixed_s']} s, loss {r['loss_fixed']:.2f}; "
+              f"best per decision {r['loss_if_the_best_horizon_were_known']:.2f}")  # fmt: skip
+        for name, s in r["situations"].items():
+            print(f"  {name:<20} ({s['share']:4.0%})  {s['horizon_if_so_s']} s, otherwise "
+                  f"{s['horizon_otherwise_s']} s: change of loss {s['change_of_loss']:+.2f} "
+                  f"[{s['low']:+.2f}, {s['high']:+.2f}]")  # fmt: skip
+    print(f"\nSaved to {args.out}")
     return 0
 
 

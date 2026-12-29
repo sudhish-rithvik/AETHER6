@@ -92,14 +92,17 @@ def _p_value(delta: np.ndarray) -> float:
     return float(stats.ttest_1samp(delta, 0.0).pvalue)
 
 
-def analyse(rows: Sequence[Row], proposed: str) -> dict[str, Any]:
+def analyse(
+    rows: Sequence[Row], proposed: str, controllers: Sequence[str] | None = None
+) -> dict[str, Any]:
     """Per case and metric: each controller's mean and spread, and proposed minus the others.
 
     Only seeds that every controller has finished count. Within a metric, the p-values of all
     cases and opponents are adjusted together.
     """
     cases = list(dict.fromkeys(r["case"] for r in rows))
-    controllers = list(dict.fromkeys(r["controller"] for r in rows))
+    # In an unfinished experiment some controllers may not have any run yet
+    controllers = list(controllers or dict.fromkeys(r["controller"] for r in rows))
     index = {(r["case"], r["controller"], r["seed"]): r for r in rows}
     result: dict[str, Any] = {"proposed": proposed, "controllers": controllers, "cases": {}}
     for case in cases:

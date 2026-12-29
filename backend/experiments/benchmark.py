@@ -143,7 +143,7 @@ def run_plan(
             "plan_sha256": plan.digest(), "aether6_version": __version__,
             "git_commit": git_commit(), "started_at": datetime.now(UTC).isoformat("T", "seconds"),
             "platform": platform.platform(), "python": platform.python_version(),
-            "models": _model_hashes(plan.controllers),
+            "inputs": _input_hashes(plan),
         }, indent=1), "utf-8")  # fmt: skip
     done = {r["id"] for r in read_runs(folder)}
     # Seed by seed, so that an unfinished experiment still has complete pairs
@@ -181,8 +181,8 @@ def run_plan(
                 if progress:
                     progress(finished, plan.size, row)
             if cancel is not None and cancel.is_set():
-                for future in running:
-                    future.cancel()
+                for worker in list((pool._processes or {}).values()):
+                    worker.terminate()  # unfinished runs are repeated when it is continued
                 break
             fill(workers + 1)
     return finished == plan.size
@@ -199,9 +199,12 @@ def _take(items: Iterable[Any], count: int) -> list[Any]:
     return out
 
 
-def _model_hashes(controllers: list[str]) -> dict[str, str]:
-    """Fingerprints of the trained policies that take part."""
+def _input_hashes(plan: Plan) -> dict[str, str]:
+    """Fingerprints of the files that a run needs besides the code: policies and loss maps."""
     from backend.rl.policy import FOLDER
+    from backend.simulation import loss_map
 
-    found = {c: FOLDER / f"{c}.npz" for c in controllers}
-    return {c: hashlib.sha256(p.read_bytes()).hexdigest() for c, p in found.items() if p.is_file()}
+    files = [FOLDER / f"{c}.npz" for c in plan.controllers]
+    maps = {c.config.radio.loss_map for c in plan.cases} - {None}
+    files += [loss_map.FOLDER / f"{name}.npz" for name in sorted(str(m) for m in maps)]
+    return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in files if p.is_file()}

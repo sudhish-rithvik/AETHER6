@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from ..experiments import Experiments
 from ..service import SimulationService
 
 router = APIRouter()
@@ -143,5 +144,21 @@ async def twin(socket: WebSocket) -> None:
                 return None
             seen[:] = key
         return {"run_id": key[0], "twin": state}
+
+    await _stream(socket, poll)
+
+
+@router.websocket("/ws/experiments")
+async def experiments(socket: WebSocket) -> None:
+    """The list of experiments with their progress, whenever it changes."""
+    found: Experiments = socket.app.state.experiments
+    last: list[Any] = [None]
+
+    def poll() -> Any | None:
+        now = found.list()
+        if now == last[0]:
+            return None
+        last[0] = now
+        return {"experiments": now}
 
     await _stream(socket, poll)
