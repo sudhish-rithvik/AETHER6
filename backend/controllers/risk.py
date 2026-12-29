@@ -20,6 +20,8 @@ class Weights:
     quality: float = 1.0  # per point of devices with their target met
     critical: float = 2.0  # per point of critical devices served
     coverage: float = 1.0  # per point of devices served at all
+    loss: float = 1.0  # per point of data lost less
+    latency: float = 0.2  # per 100 ms of mean latency less
     relief: float = 2.0  # per overloaded station less
     power: float = 0.01  # per watt saved
     # Cost
@@ -75,7 +77,10 @@ def assess(
     coverage = 100 * change("availability")
     overload = change("overloaded_stations")
     w = weights
+    lost = 100 * np.nan_to_num(change("packet_loss_ratio"))
+    slower = np.nan_to_num(change("latency_mean_ms")) / 100
     service = w.quality * quality + w.critical * critical + w.coverage * coverage
+    service = service - w.loss * lost - w.latency * slower
     gain = service - w.relief * np.minimum(overload, 0)
     expected = mean(gain)
     spread = float(np.sqrt(chance @ (gain - expected) ** 2))

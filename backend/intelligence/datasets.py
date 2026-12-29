@@ -94,6 +94,14 @@ def random_scenario(base: SimulationConfig, seed: int) -> SimulationConfig:
     return SimulationConfig.model_validate(values)
 
 
+def random_conditions(base: SimulationConfig, seed: int) -> SimulationConfig:
+    """Random faults as above, at a random demand from a quiet night to an overloaded network."""
+    rng = np.random.default_rng([seed, 9])
+    config = random_scenario(base, seed)
+    traffic = config.traffic.model_copy(update={"scale": float(np.exp(rng.uniform(-1.3, 0.7)))})
+    return config.model_copy(update={"traffic": traffic})
+
+
 def simulate(config: SimulationConfig) -> pa.Table:
     """One row per station and second: observable channels, then `label_` columns."""
     engine = SimulationEngine(config)

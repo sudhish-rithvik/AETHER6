@@ -212,6 +212,8 @@ def test_comparison_is_paired_and_independent_of_parallelism() -> None:
     config = make_config(events=[event("backhaul_degradation", capacity_factor=0.0)])
     serial = compare(config, ["none", "reactive"], [1, 2], jobs=1)
     parallel = compare(config, ["none", "reactive"], [1, 2], jobs=2)
+    for run in serial["runs"] + parallel["runs"]:
+        assert run.pop("computing")["total_s"] >= 0  # the only thing that depends on the machine
     assert serial == parallel
     difference = serial["comparison"]["reactive"]["availability"]["difference"]
     assert difference["mean"] > 0.05 and difference["seeds"] == 2

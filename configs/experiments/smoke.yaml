@@ -1,0 +1,14 @@
+# A quick check that the experiment engine works; far too small for conclusions.
+name: smoke
+question: Does everything run?
+controllers: [none, reactive, energy, aether6]
+proposed: aether6
+first_seed: 1
+seeds: 2
+cases:
+  - scenario: scenarios/14_quiet_night.yaml
+    set: {duration_s: 200}
+  - scenario: default.yaml
+    name: random_conditions
+    conditions: random
+    set: {duration_s: 200}

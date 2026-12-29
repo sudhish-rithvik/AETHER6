@@ -21,6 +21,7 @@ from .channel import (
 from .config import AnyEvent, FailureEvent, SimulationConfig
 from .energy import PowerModel
 from .failure_injection import FailureInjector, LogEntry, begin_wake
+from .loss_map import load_for
 from .metrics import MetricsAccumulator
 from .mobility import MobilityModel
 from .scheduler import estimate_latency, schedule
@@ -85,6 +86,11 @@ class SimulationEngine:
         initialise_traffic(self.devices, self.rng["traffic"])
         self.propagation = PropagationModel(config.radio, classes)
         self.power_model = PowerModel(classes)
+        self.loss_map = (
+            load_for(config.radio.loss_map, self.topology, config.radio.carrier_frequency_ghz)
+            if config.radio.loss_map
+            else None
+        )
         self.noise_w = noise_power_w(config.radio)
         self.shadowing = self.rng["shadowing"].normal(size=(count, len(self.stations)))
         self.injector = FailureInjector(self.stations.ids)
@@ -289,7 +295,10 @@ class SimulationEngine:
         twin evaluating actions must pass `forget_future=True` and a `reseed`, so that it knows
         neither the scheduled events nor the upcoming random draws.
         """
-        shared = (self.config, self.topology, self.propagation, self.power_model, self.mobility)
+        shared = (
+            self.config, self.topology, self.propagation, self.power_model, self.mobility,
+            self.loss_map,
+        )  # fmt: skip
         memo: dict[int, object] = {id(x): x for x in shared}
         memo[id(self.telemetry)] = TelemetryCollector(self.config)
         memo[id(self.metrics)] = MetricsAccumulator(self.config, self.stations.ids)
@@ -314,7 +323,7 @@ class SimulationEngine:
         y = (np.arange(rows) + 0.5) * topo.height_m / rows
         points = np.column_stack([np.tile(x, rows), np.repeat(y, columns)])
         silent = np.zeros((len(points), len(bs)))
-        received = self._received_power_w(points, silent)
+        received = self._received_power_w(self._path_loss_db(points, silent))
         subcarriers = SUBCARRIERS_PER_PRB * radio.num_prb
         covered = received.max(axis=1) >= dbm_to_watt(self.config.association.min_rsrp_dbm) * (
             subcarriers
@@ -377,13 +386,18 @@ class SimulationEngine:
 
     def _mean_received_power_w(self) -> FloatArray:
         """Received power (devices, sites) before fast fading; 0 for silent stations."""
-        return self._received_power_w(self.devices.position, self.shadowing)
+        return self._received_power_w(self._path_loss_db(self.devices.position, self.shadowing))
 
-    def _received_power_w(self, points: FloatArray, shadowing: FloatArray) -> FloatArray:
-        bs, radio, topo = self.stations, self.config.radio, self.topology
+    def _path_loss_db(self, points: FloatArray, shadowing: FloatArray) -> FloatArray:
+        if self.loss_map is not None:
+            return self.loss_map.at(points)
+        bs, topo = self.stations, self.topology
         distance = distance_3d(points, bs.position, bs.height_m - self.config.devices.height_m)
         los = line_of_sight(points, bs.position, topo.buildings, topo.rooftop)
-        loss = self.propagation.path_loss_db(distance, los, shadowing)
+        return self.propagation.path_loss_db(distance, los, shadowing)
+
+    def _received_power_w(self, loss: FloatArray) -> FloatArray:
+        bs, radio = self.stations, self.config.radio
         gains = bs.antenna_gain_dbi + radio.array_gain_db + radio.ue_antenna_gain_dbi
         rx_dbm = bs.effective_tx_power_dbm(self.config.health) + gains - loss
         return np.where(bs.active, dbm_to_watt(rx_dbm), 0.0)

@@ -57,6 +57,9 @@ full twin simulation.
 
 ## Results
 
+These are the results of Phase 6, when data loss did not count in the score. Newer figures are in
+[energy saving](energy.md).
+
 `--controller unified` against the reactive baseline on 8 paired seeds (1 to 8). The design was
 fixed on seeds 101 to 103 before. In brackets: 95 % confidence interval of the paired difference.
 

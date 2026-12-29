@@ -8,8 +8,12 @@ from dataclasses import dataclass
 import numpy as np
 
 from backend.controllers.base import Action, execute
-from backend.simulation.telemetry import TelemetrySample
+from backend.simulation.base_station import BaseStations
+from backend.simulation.engine import TickResult
+from backend.simulation.metrics import MetricsAccumulator
+from backend.simulation.telemetry import TelemetryCollector, TelemetrySample, network_table
 from backend.simulation.units import FloatArray
+from backend.simulation.user_equipment import Devices
 
 from .state_manager import StateManager, TwinEngine
 
@@ -66,6 +70,25 @@ def feasible(state: StateManager, option: Option) -> bool:
     return True
 
 
+class _Essentials(TelemetryCollector):
+    """Collects only what `summarise` reads."""
+
+    def _summarise(
+        self, ticks: list[TickResult], bs: BaseStations, ue: Devices, rng: np.random.Generator
+    ) -> TelemetrySample:
+        load = np.asarray(np.mean([t.prb_utilisation for t in ticks], axis=0))
+        network = network_table(ticks, bs, ue)
+        return TelemetrySample(ticks[-1].time_s, network, {"resource_utilisation": load}, {}, {})
+
+
+class _NoMetrics(MetricsAccumulator):
+    def __init__(self) -> None:
+        pass
+
+    def add(self, tick: TickResult, devices: Devices) -> None:
+        pass
+
+
 def evaluate(
     state: StateManager,
     options: Sequence[Option],
@@ -85,7 +108,7 @@ def evaluate(
         raise ValueError(f"unknown base station {', '.join(sorted(unknown))}")
     start = state.engine.time_s
     failures = {ids.index(k): start + v for k, v in (assumed_failures or {}).items()}
-    present = [state.sample(member) for member in range(futures)]
+    present = [state.future(member) for member in range(futures)]
     outcomes = []
     for option in options:
         rows, loads = [], []
@@ -93,6 +116,8 @@ def evaluate(
             world = base.clone()  # same state and same randomness for every option
             assert isinstance(world, TwinEngine)
             world.conditions.failures = dict(failures)
+            world.paths = base.paths  # the same devices take the same ways
+            world.telemetry, world.metrics = _Essentials(state.engine.config), _NoMetrics()
             for action in option.actions:
                 execute(world, action)
             samples = [s for _ in range(steps) if (s := world.step()) is not None]

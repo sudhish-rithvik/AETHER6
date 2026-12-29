@@ -69,6 +69,16 @@ class TwinEngine(SimulationEngine):
     """The simulator's equations, run on estimated conditions."""
 
     conditions: Conditions
+    # Path loss by tick, shared by all options tried in the same possible future: devices move and
+    # shadowing changes in the same way whatever the network does
+    paths: dict[int, FloatArray] | None = None
+
+    def _path_loss_db(self, points: FloatArray, shadowing: FloatArray) -> FloatArray:
+        if self.paths is None:
+            return super()._path_loss_db(points, shadowing)
+        if self.tick not in self.paths:
+            self.paths[self.tick] = super()._path_loss_db(points, shadowing)
+        return self.paths[self.tick]
 
     def _external_interference_w(self, points: FloatArray) -> FloatArray:
         return self.conditions.interference_w.copy()
@@ -79,6 +89,7 @@ class StateManager:
         """`config` is what the twin believes about the network; its events are ignored."""
         plain = config.model_dump()
         plain["events"] = []
+        plain["radio"]["loss_map"] = None  # like a real twin, it has only a formula
         # Not known to an operator: the demand is measured instead
         plain["traffic"].update(scale=1.0, daily_amplitude=0.0)
         plain["overload"]["enabled"] = False
@@ -90,6 +101,7 @@ class StateManager:
         engine.injector = engine.conditions  # type: ignore[assignment]
         self.engine = engine
         self.recalibrating = False
+        self._futures: dict[int, TwinEngine] = {}
         self.time_s: float | None = None
         radio = known.radio
         self._gain_db = (
@@ -116,6 +128,7 @@ class StateManager:
         first = self.time_s is None
         dt = seen.time_s - self.time_s if self.time_s is not None else 1.0
         self.time_s = seen.time_s
+        self._futures.clear()
         self.engine.tick = round(seen.time_s / self.engine.config.time_step_s)
         self._sync_stations(seen)
         moved = self._sync_devices(seen, dt, first)
@@ -274,7 +287,7 @@ class StateManager:
 
     def copy(self) -> StateManager:
         """Independent copy, for evaluations that run while the original keeps following."""
-        return copy.deepcopy(self, {id(self.engine): self.engine.clone()})
+        return copy.deepcopy(self, {id(self.engine): self.engine.clone(), id(self._futures): {}})
 
     def expected_power(self) -> tuple[FloatArray, FloatArray]:
         """Of every link: the level that decides on the serving cell (dB), and the expected
@@ -286,6 +299,14 @@ class StateManager:
         return np.asarray(level), np.where(bs.active, received, 0.0)
 
     # --- possible presents ----------------------------------------------------------------
+
+    def future(self, member: int) -> TwinEngine:
+        """Like `sample`, but shared until the next sync: clone it before running it."""
+        if member not in self._futures:
+            world = self.sample(member)
+            world.paths = {}
+            self._futures[member] = world
+        return self._futures[member]
 
     def sample(self, member: int) -> TwinEngine:
         """One state that fits the observations, with its own future randomness.

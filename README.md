@@ -3,9 +3,10 @@
 **Predict. Adapt. Heal.** A simulation-first research platform for self-healing, energy-aware
 wireless networks.
 
-> **Status: Phase 6 of 10.** What works today: the network simulator, a live dashboard, models that
-> predict failures and load, a digital twin, and a self-healing controller that tries its actions in
-> the twin and undoes them if they do not help. Energy saving is built but not evaluated yet; see the
+> **Status: Phase 8 of 10.** What works today: the network simulator, a live dashboard, models that
+> predict failures and load, a digital twin, a self-healing controller that tries its actions in the
+> twin and undoes them if they do not help, energy saving, and optional ray tracing with NVIDIA
+> Sionna. Still to come: reinforcement learning and the final benchmark; see the
 > [roadmap](docs/development_roadmap.md). All output is simulated. This is an exploratory,
 > 6G-oriented project, not a standards-compliant 6G network.
 
@@ -28,6 +29,7 @@ make run
 | `uv run aether6 compare --config configs/scenarios/12_failure_during_sleep.yaml --seeds 8` | Compare controllers on the same seeds |
 | `uv run aether6 show-config --config configs/default.yaml` | Print every resolved setting |
 | `uv run aether6 twin-accuracy` | Measure how well the digital twin foresees the effect of actions |
+| `uv run aether6 ray-trace` / `export-usd` / `compute` | Optional [NVIDIA and compute tools](docs/nvidia_integration.md) |
 | `make models` | Simulate training data and train the prediction models (less than 10 minutes) |
 | `make test` / `make e2e` / `make lint` / `make benchmark` / `make clean` | Development tasks |
 
@@ -66,10 +68,11 @@ A telemetry row stamped `t` covers the interval that ends at `t`.
 - [Simulation models](docs/simulation_models.md): equations, parameters and sources
 - [Self-healing](docs/self_healing.md): the controller and measured results
 - [Prediction](docs/prediction.md): datasets, models and test results, including what did not work
+- [Energy saving](docs/energy.md): when stations sleep, and what it costs
+- [NVIDIA and compute integration](docs/nvidia_integration.md)
 - [Unified controller](docs/unified_controller.md): how it decides, results against the fixed rules
 - [Digital twin](docs/digital_twin.md): what it may know, how it checks itself, measured accuracy
 - [Limitations](docs/limitations.md): read this before using any number
 - [Research methodology](docs/research_methodology.md) and [novelty hypotheses](docs/novelty_hypotheses.md)
-- [NVIDIA integration](docs/nvidia_integration.md)
 
 No licence has been chosen yet, so all rights are reserved for now.

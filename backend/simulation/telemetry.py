@@ -161,28 +161,7 @@ class TelemetryCollector:
             "latency_ms": latency * 1e3,
             "packet_loss_ratio": _ratio(lost, lost + served),
         }
-        finite = latency[np.isfinite(latency)]
-        critical = ue.priority == 0
-        ok = mean("service_ok")
-        network: Table = {
-            "timestamp_s": [stamp],
-            "active_base_stations": [int((bs.mode == BSMode.ACTIVE).sum())],
-            "sleeping_base_stations": [int((bs.mode == BSMode.SLEEPING).sum())],
-            "failed_base_stations": [int((bs.mode == BSMode.FAILED).sum())],
-            "connected_devices": [int(on.sum())],
-            "availability": [float(ok.mean())],
-            "critical_availability": [float(ok[critical].mean()) if critical.any() else np.nan],
-            "qos_satisfied_ratio": [float(mean("qos_ok").mean())],
-            "offered_traffic_mbps": [float(arrived.sum() / span / 1e6)],
-            "throughput_mbps": [float(served.sum() / span / 1e6)],
-            "packet_loss_ratio": [float(_ratio(lost.sum(), lost.sum() + served.sum()))],
-            "latency_mean_ms": [float(finite.mean() * 1e3) if len(finite) else np.nan],
-            "latency_p95_ms": [float(np.percentile(finite, 95) * 1e3) if len(finite) else np.nan],
-            "power_w": [float(power.sum())],
-            "energy_efficiency_kbit_per_j": [float(served.sum() / (power.sum() * span) / 1e3)],
-            "handovers": [int(sum(t.handover.sum() for t in ticks))],
-            "dropped_connections": [int(sum(t.dropped.sum() for t in ticks))],
-        }
+        network = network_table(ticks, bs, ue)
         ground_truth: Table = {
             "timestamp_s": np.full(n_bs, stamp),
             "base_station_id": bs.ids,
@@ -191,6 +170,44 @@ class TelemetryCollector:
             "backhaul_capacity_factor": bs.backhaul_factor.copy(),
         }
         return TelemetrySample(stamp, network, base_stations, devices, ground_truth)
+
+
+def network_table(ticks: list[TickResult], bs: BaseStations, ue: Devices) -> Table:
+    """Network-wide figures of one collection interval."""
+
+    def mean(name: str) -> FloatArray:
+        return np.asarray(np.mean([getattr(t, name) for t in ticks], axis=0))
+
+    last, span = ticks[-1], sum(t.dt for t in ticks)
+    arrived = np.sum([t.arrived_bits for t in ticks], axis=0)
+    served = np.sum([t.served_bits for t in ticks], axis=0)
+    lost = np.sum([t.lost_bits for t in ticks], axis=0)
+    latency = _nanmean(np.stack([t.latency_s for t in ticks]))
+    on = last.serving >= 0
+    power = mean("power_w")
+    stamp = last.time_s
+    finite = latency[np.isfinite(latency)]
+    critical = ue.priority == 0
+    ok = mean("service_ok")
+    return {
+        "timestamp_s": [stamp],
+        "active_base_stations": [int((bs.mode == BSMode.ACTIVE).sum())],
+        "sleeping_base_stations": [int((bs.mode == BSMode.SLEEPING).sum())],
+        "failed_base_stations": [int((bs.mode == BSMode.FAILED).sum())],
+        "connected_devices": [int(on.sum())],
+        "availability": [float(ok.mean())],
+        "critical_availability": [float(ok[critical].mean()) if critical.any() else np.nan],
+        "qos_satisfied_ratio": [float(mean("qos_ok").mean())],
+        "offered_traffic_mbps": [float(arrived.sum() / span / 1e6)],
+        "throughput_mbps": [float(served.sum() / span / 1e6)],
+        "packet_loss_ratio": [float(_ratio(lost.sum(), lost.sum() + served.sum()))],
+        "latency_mean_ms": [float(finite.mean() * 1e3) if len(finite) else np.nan],
+        "latency_p95_ms": [float(np.percentile(finite, 95) * 1e3) if len(finite) else np.nan],
+        "power_w": [float(power.sum())],
+        "energy_efficiency_kbit_per_j": [float(served.sum() / (power.sum() * span) / 1e3)],
+        "handovers": [int(sum(t.handover.sum() for t in ticks))],
+        "dropped_connections": [int(sum(t.dropped.sum() for t in ticks))],
+    }
 
 
 def _ratio(part: Any, whole: Any) -> FloatArray:

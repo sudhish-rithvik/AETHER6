@@ -21,8 +21,8 @@ comparisons under identical conditions are the intended use; absolute values are
 - Each site has one backhaul link to the core. A controller can
   relay it over one neighbour with a fixed reservation; the radio resources of that relay link are
   not modelled.
-- **Overload does not cause failures.** Scenario 7 schedules several failures; real cascades need the
-  dependency model planned for Phase 6.
+- Overload makes stations shut down only if `overload.enabled` is set (scenario 13). The rule, 60 s above
+  98 % load, is invented to create cascades, not taken from real equipment.
 
 ## Failures and energy
 - The numbered scenarios use wear in a straight line that the sensors see fully, which is easy to

@@ -43,13 +43,16 @@ def line_of_sight(
     """
     if len(buildings) == 0:
         return np.ones((len(points), len(sites)), dtype=bool)
-    origin = points[:, None, None, :]
-    delta = sites[None, :, None, :] - origin
-    delta = np.where(np.abs(delta) < 1e-9, 1e-9, delta)
-    t1 = (buildings[None, None, :, :2] - origin) / delta
-    t2 = (buildings[None, None, :, 2:] - origin) / delta
-    enter = np.minimum(t1, t2).max(axis=-1)
-    leave = np.maximum(t1, t2).min(axis=-1)
+    near, far = [], []
+    for axis in (0, 1):
+        origin = points[:, None, None, axis]
+        delta = sites[None, :, None, axis] - origin
+        delta = np.where(np.abs(delta) < 1e-9, 1e-9, delta)
+        t1 = (buildings[None, None, :, axis] - origin) / delta
+        t2 = (buildings[None, None, :, axis + 2] - origin) / delta
+        near.append(np.minimum(t1, t2))
+        far.append(np.maximum(t1, t2))
+    enter, leave = np.maximum(*near), np.minimum(*far)
     blocked = (enter < leave) & (leave > 0) & (enter < 1) & ~rooftop[None, :, :]
     return np.asarray(~blocked.any(axis=-1))
 

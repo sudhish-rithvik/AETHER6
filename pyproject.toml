@@ -24,6 +24,9 @@ dependencies = [
 
 [project.optional-dependencies]
 deep = ["torch>=2.9,<3"]  # recurrent models only
+report = ["matplotlib>=3.10,<4"]  # figures of experiments
+rl = ["torch>=2.9,<3", "gymnasium>=1.2,<2"]  # training only; trained policies run without it
+sionna = ["sionna-rt>=2.2,<3"]  # ray-traced path loss; the simulator runs without it
 
 [dependency-groups]
 dev = [
@@ -62,5 +65,10 @@ warn_unused_ignores = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "sklearn.*", "skops.*", "pyarrow.*"]
+module = ["scipy.*", "sklearn.*", "skops.*", "pyarrow.*", "matplotlib.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]  # reading their types takes mypy ten minutes
+module = ["gymnasium.*", "sionna.*", "mitsuba.*", "drjit.*"]
+ignore_missing_imports = true
+follow_imports = "skip"

@@ -26,9 +26,12 @@ UNIFIED: dict[str, UnifiedSettings] = {
     "margin-70": _energy(reserve="none"),  # only the common load limit of 70 %
     "margin-50": _energy(reserve="margin", margin_load=0.5),
     "margin-35": _energy(reserve="margin", margin_load=0.35),
+    "margin-25": _energy(reserve="margin", margin_load=0.25),
+    "margin-15": _energy(reserve="margin", margin_load=0.15),
 }
 VARIANTS = ("predictive", *UNIFIED)
-ALL = (*CONTROLLERS, *VARIANTS)
+LEARNED = ("dqn", "ppo")  # need a policy trained with `aether6 train-rl`
+ALL = (*CONTROLLERS, *VARIANTS, *LEARNED)
 
 
 def build(name: str, config: SimulationConfig) -> Controller | None:
@@ -41,4 +44,8 @@ def build(name: str, config: SimulationConfig) -> Controller | None:
         rules = ReactiveController(config, ReactiveSettings(thresholds=early))
         rules.name = name
         return rules
+    if name in LEARNED:
+        from backend.rl.policy import LearnedController
+
+        return LearnedController(config, name)
     return make_controller(name, config)

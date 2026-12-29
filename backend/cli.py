@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from .controllers.base import CONTROLLERS, ControlLoop, make_controller
 from .controllers.variants import ALL
-from .simulation.config import SimulationConfig, load_config
+from .simulation.config import RadioConfig, SimulationConfig, load_config
 from .simulation.engine import SimulationEngine
 from .simulation.recorder import RunRecorder
 from .simulation.telemetry import TelemetrySample
@@ -83,7 +83,28 @@ def _parser() -> argparse.ArgumentParser:
     train.add_argument("--out", type=Path, default=Path("models/default"))
     train.add_argument("--seed", type=int, default=0)
     train.add_argument("--no-deep", action="store_true", help="leave out the recurrent models")
+    train.add_argument(
+        "--device", choices=["auto", "cpu", "mps", "cuda"], default="cpu",
+        help="where the recurrent models are trained",
+    )  # fmt: skip
     train.set_defaults(handler=_train)
+
+    learn = with_config("train-rl", "train a controller by reinforcement learning")
+    learn.add_argument("--algorithm", choices=["dqn", "ppo"], required=True)
+    learn.add_argument("--steps", type=int, default=200_000, help="decisions to train on")
+    learn.add_argument("--envs", type=int, default=16, help="simulations in parallel")
+    learn.add_argument("--out", type=Path, default=Path("models/rl"))
+    learn.set_defaults(handler=_train_rl)
+
+    experiment = commands.add_parser("experiment", help="run or continue a planned experiment")
+    experiment.add_argument("plan", type=Path, help="YAML file, see configs/experiments/")
+    experiment.add_argument("--out", type=Path, help="folder (default: reports/<plan name>)")
+    experiment.add_argument("--jobs", type=int, default=0)
+    experiment.set_defaults(handler=_experiment)
+
+    report = commands.add_parser("report", help="write tables and figures of an experiment")
+    report.add_argument("folder", type=Path)
+    report.set_defaults(handler=_report)
 
     twin = commands.add_parser("twin-accuracy", help="compare the twin's what-ifs with the truth")
     twin.add_argument("--configs", type=Path, default=Path("configs"))
@@ -91,6 +112,18 @@ def _parser() -> argparse.ArgumentParser:
     twin.add_argument("--jobs", type=int, default=0)
     twin.add_argument("--out", type=Path, default=Path("reports/twin_accuracy.json"))
     twin.set_defaults(handler=_twin_accuracy)
+
+    trace = with_config("ray-trace", "compute a path loss map with Sionna RT (optional extra)")
+    trace.add_argument("--name", required=True, help="saved as maps/<name>.npz")
+    trace.add_argument("--cell", type=float, default=10.0, metavar="METRES")
+    trace.set_defaults(handler=_ray_trace)
+
+    usd = with_config("export-usd", "write the city and its stations as an OpenUSD file")
+    usd.add_argument("--out", type=Path, required=True, help="a .usda file")
+    usd.set_defaults(handler=_export_usd)
+
+    compute = commands.add_parser("compute", help="list the compute backends of this computer")
+    compute.set_defaults(handler=_compute)
 
     show = with_config("show-config", "validate a scenario and print it fully resolved")
     show.set_defaults(handler=_show)
@@ -104,6 +137,36 @@ def _serve(_: argparse.Namespace) -> int:
     from .app.main import serve  # imported late: the simulator does not need the web stack
 
     serve()
+    return 0
+
+
+def _ray_trace(args: argparse.Namespace) -> int:
+    from .integrations.sionna_rt import trace
+    from .simulation.loss_map import FOLDER
+
+    config = _load(args)
+    RadioConfig.model_validate(config.radio.model_dump() | {"loss_map": args.name})  # valid name?
+    found = trace(SimulationEngine(config), cell_m=args.cell)
+    path = FOLDER / f"{args.name}.npz"
+    found.save(path)
+    print(f"Saved {path} ({found.source})")
+    print(f"Use it with the same scenario and seed: --set radio.loss_map={args.name}")
+    return 0
+
+
+def _export_usd(args: argparse.Namespace) -> int:
+    from .integrations.usd import export
+
+    export(SimulationEngine(_load(args)), args.out)
+    print(f"Saved {args.out}")
+    return 0
+
+
+def _compute(_: argparse.Namespace) -> int:
+    from .compute import backends
+
+    for b in backends():
+        print(f"{b.kind:<8}{'available' if b.available else 'not available':<15}{b.detail}")
     return 0
 
 
@@ -139,7 +202,9 @@ def _train(args: argparse.Namespace) -> int:
     from .intelligence.registry import save
     from .intelligence.training import train_all
 
-    report, models = train_all(args.dataset, args.seed, False if args.no_deep else None)
+    report, models = train_all(
+        args.dataset, args.seed, False if args.no_deep else None, args.device
+    )
     save(models, report, args.out)
     print(f"\nTest results on {report['runs']['test']} simulated runs the models never saw")
     print(f"\n{'Failure within 60 s':<24}{'PR-AUC':>8}{'found':>8}{'lead':>8}{'false/h':>9}")
@@ -155,6 +220,49 @@ def _train(args: argparse.Namespace) -> int:
     for name, r in report["anomaly"].items():
         print(f"  {name:<22}{r['roc_auc']:8.3f}{r['false_alarm_rate']:8.1%}")
     print(f"\nSaved to {args.out}")
+    return 0
+
+
+def _train_rl(args: argparse.Namespace) -> int:
+    try:
+        from .rl.train import Settings, train
+    except ImportError as error:
+        raise ValueError(f"{error}: run `uv sync --extra rl`") from error
+
+    config = _load(args)
+    settings = Settings(steps=args.steps, envs=args.envs, seed=args.seed or 0)
+    train(config, args.algorithm, settings, args.out)
+    print(f"Saved {args.out / args.algorithm}.npz")
+    return 0
+
+
+def _experiment(args: argparse.Namespace) -> int:
+    from .experiments.benchmark import load_plan, run_plan
+    from .experiments.report import write
+
+    plan = load_plan(args.plan)
+    folder = args.out or Path("reports") / plan.name
+    began, first = time.perf_counter(), [-1]
+
+    def progress(done: int, total: int, row: dict[str, Any] | None) -> None:
+        if first[0] < 0:
+            first[0] = done
+        passed = time.perf_counter() - began
+        left = passed / max(done - first[0], 1) * (total - done) if row else 0
+        name = row["id"] if row else "starting"
+        print(f"  {done}/{total}  {passed / 60:5.1f} min, about {left / 60:.0f} left  {name}")
+
+    run_plan(plan, folder, args.jobs, progress)
+    for path in write(folder):
+        print(f"Saved {path}")
+    return 0
+
+
+def _report(args: argparse.Namespace) -> int:
+    from .experiments.report import write
+
+    for path in write(args.folder):
+        print(f"Saved {path}")
     return 0
 
 

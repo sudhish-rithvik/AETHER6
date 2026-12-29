@@ -29,6 +29,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import OneClassSVM
 
+from backend.compute import select
 from backend.simulation.units import BoolArray, FloatArray
 
 from . import evaluation as ev
@@ -117,7 +118,7 @@ def _sequence_probability(net: SequenceModel, parts: Sequence[Rows], _: FloatArr
 
 
 def train_failure(
-    data: dict[str, list[Run]], seed: int, deep: bool
+    data: dict[str, list[Run]], seed: int, device: str | None
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Returns the report and the deployable gradient boosting model with its calibration."""
     horizon = FAILURE_HORIZON_S
@@ -137,9 +138,9 @@ def train_failure(
     for name, model in _failure_models(seed).items():
         fitted[name] = model.fit(x["train"], y["train"])
         scorers[name] = partial(_probability, fitted[name])
-    if deep:
+    if device:  # None: without the recurrent models
         for cell in ("gru", "lstm"):
-            net = SequenceModel(cell, 1, classify=True, seed=seed).fit(
+            net = SequenceModel(cell, 1, classify=True, seed=seed, device=device).fit(
                 _sequences(part["train"]), y["train"][:, None],
                 _sequences(part["validation"]), y["validation"][:, None],
             )  # fmt: skip
@@ -211,7 +212,7 @@ def _failure_events(parts: Sequence[Rows], alarms: BoolArray, horizon: int) -> d
 
 
 def train_load(
-    data: dict[str, list[Run]], seed: int, deep: bool
+    data: dict[str, list[Run]], seed: int, device: str | None
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Radio load 10, 30 and 60 s ahead, for stations that are still active then."""
     longest = max(LOAD_HORIZONS_S)
@@ -267,11 +268,11 @@ def train_load(
     predictions["gradient_boosting"] = np.stack(
         [np.clip(m.predict(test), 0, 1) for m in boosted], axis=1
     )
-    if deep:
+    if device:  # None: without the recurrent models
         whole = {k: np.isfinite(v).all(axis=1) for k, v in y.items()}
         sequence = {k: _sequences(v) for k, v in part.items()}
         for cell in ("gru", "lstm"):
-            net = SequenceModel(cell, width, classify=False, seed=seed).fit(
+            net = SequenceModel(cell, width, classify=False, seed=seed, device=device).fit(
                 sequence["train"][whole["train"]], y["train"][whole["train"]],
                 sequence["validation"][whole["validation"]],
                 y["validation"][whole["validation"]],
@@ -372,25 +373,25 @@ def train_anomaly(data: dict[str, list[Run]], seed: int) -> tuple[dict[str, Any]
 # --- everything -------------------------------------------------------------------------------
 
 
-def _family(job: tuple[str, Path, int, bool]) -> tuple[dict[str, Any], dict[str, Any]]:
-    name, folder, seed, deep = job
+def _family(job: tuple[str, Path, int, str | None]) -> tuple[dict[str, Any], dict[str, Any]]:
+    name, folder, seed, device = job
     data = {split: load(folder, split) for split in ("train", "validation", "test")}
     if name == "failure":
-        return train_failure(data, seed, deep)
+        return train_failure(data, seed, device)
     if name == "load":
-        return train_load(data, seed, deep)
+        return train_load(data, seed, device)
     return train_anomaly(data, seed)
 
 
 def train_all(
-    folder: Path, seed: int = 0, deep: bool | None = None
+    folder: Path, seed: int = 0, deep: bool | None = None, device: str = "cpu"
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Returns the report and the models. `deep=None` includes the recurrent models if PyTorch is
     installed. The three families share nothing, so they are trained in parallel."""
-    deep = available() if deep is None else deep
+    chosen = select(device) if (available() if deep is None else deep) else None
     names = ("failure", "load", "anomaly")
     with ProcessPoolExecutor(len(names)) as pool:
-        results = list(pool.map(_family, [(n, folder, seed, deep) for n in names]))
+        results = list(pool.map(_family, [(n, folder, seed, chosen) for n in names]))
     splits = [e["split"] for e in json.loads((folder / "metadata.json").read_text())["runs"]]
     report = {
         "data_kind": "simulated",

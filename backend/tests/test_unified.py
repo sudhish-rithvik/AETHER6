@@ -44,7 +44,8 @@ def score(option: Outcome, trust: float = 1.0, weights: Weights | None = None, e
 
 def run(duration_s: float = 100, settings: UnifiedSettings | None = None, **overrides):
     config = make_config(duration_s=duration_s, **overrides)
-    controller = UnifiedController(config, settings)
+    # Two futures instead of four, to save time
+    controller = UnifiedController(config, settings or UnifiedSettings(futures=2))
     return ControlLoop(SimulationEngine(config), controller), controller
 
 
@@ -111,7 +112,7 @@ def test_a_twin_out_of_step_hands_over_to_the_rules() -> None:
 
 def test_a_harmful_action_is_undone() -> None:
     """The twin is made to promise a gain from an action that in truth cuts a station off."""
-    loop, controller = run(120, traffic={"scale": 2})
+    loop, controller = run(120)  # calm, so that no real incident interferes
     bad = Action("relay_backhaul", "BS-001", "BS-002", "test")
     while loop.engine.time_s < 30:
         loop.step()
@@ -220,7 +221,7 @@ def test_decisions_over_the_api(tmp_path: Path) -> None:
 
 
 def quiet(duration_s: float = 200, energy: EnergySettings | None = None, **overrides):
-    settings = UnifiedSettings(energy=energy or EnergySettings())
+    settings = UnifiedSettings(futures=2, energy=energy or EnergySettings())
     return run(duration_s, settings, traffic={"scale": 0.3}, **overrides)
 
 

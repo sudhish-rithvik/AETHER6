@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -12,10 +13,11 @@ from typing import Any
 import numpy as np
 from scipy import stats
 
-from backend.controllers.base import ControlLoop
+from backend.controllers.base import ControlLoop, observation
 from backend.controllers.variants import build
 from backend.simulation.config import SimulationConfig
 from backend.simulation.engine import SimulationEngine
+from backend.simulation.telemetry import Table
 
 from .recovery import analyse
 
@@ -47,9 +49,19 @@ def run_one(config: SimulationConfig, controller: str) -> dict[str, Any]:
     engine = loop.engine
     time_s: list[float] = []
     quality: list[float] = []
+    seen: list[Table] = []
+    busiest: list[float] = []
+    thinking: list[float] = []
     while not engine.finished:
-        sample = loop.step()
+        sample = engine.step()
         if sample is not None:
+            if loop.controller is not None:
+                began = time.perf_counter()
+                actions = loop.controller.decide(observation(sample))
+                thinking.append(time.perf_counter() - began)
+                loop.perform(actions)
+            seen.append(sample.network)
+            busiest.append(float(sample.base_stations["resource_utilisation"].max()))
             time_s.append(sample.time_s)
             quality.append(sample.network["qos_satisfied_ratio"][0])
     recoveries = analyse(time_s, quality, engine.log, loop.incidents)
@@ -66,7 +78,48 @@ def run_one(config: SimulationConfig, controller: str) -> dict[str, Any]:
         "incidents": len(loop.incidents),
         "actions": len(loop.actions),
         "decisions": decisions,
+        "safety": _safety(seen, busiest, config.warmup_s),
+        "timeline": _timeline(seen),
+        "computing": _computing(thinking),
         "refused_actions": sum(a.outcome != "applied" for a in loop.actions),
+    }
+
+
+def _safety(seen: list[Table], busiest: list[float], warmup_s: float) -> dict[str, float]:
+    """Shares of time in which a limit was broken, whatever the cause."""
+    counted = [k for k, n in enumerate(seen) if n["timestamp_s"][0] > warmup_s]
+    critical = np.array([seen[k]["critical_availability"][0] for k in counted], dtype=float)
+    everyone = np.array([seen[k]["availability"][0] for k in counted], dtype=float)
+    devices = np.array([seen[k]["connected_devices"][0] for k in counted], dtype=float)
+    return {
+        "critical_below_99_percent": float(np.mean(critical < 0.99)),
+        "availability_below_95_percent": float(np.mean(everyone < 0.95)),
+        "station_saturated": float(np.mean(np.array([busiest[k] for k in counted]) >= 0.98)),
+        "most_disconnected_devices": float(devices.max() - devices.min()),
+    }
+
+
+def _timeline(seen: list[Table], every: int = 10) -> dict[str, list[float | None]]:
+    """Means over 10 samples, for figures."""
+    names = ("qos_satisfied_ratio", "critical_availability", "packet_loss_ratio", "power_w",
+             "sleeping_base_stations", "failed_base_stations")  # fmt: skip
+    out: dict[str, list[float | None]] = {}
+    for name in ("timestamp_s", *names):
+        values = np.array([n[name][0] for n in seen], dtype=float)
+        parts = [values[k : k + every] for k in range(0, len(values), every)]
+        means = [float(p[-1] if name == "timestamp_s" else p.mean()) for p in parts]
+        out[name] = [round(m, 6) if np.isfinite(m) else None for m in means]
+    return out
+
+
+def _computing(thinking: list[float]) -> dict[str, float]:
+    """Time spent in the controller. Depends on the machine and on what else it was doing."""
+    if not thinking:
+        return {"total_s": 0.0, "mean_ms": 0.0, "longest_ms": 0.0}
+    return {
+        "total_s": sum(thinking),
+        "mean_ms": 1000 * float(np.mean(thinking)),
+        "longest_ms": 1000 * max(thinking),
     }
 
 

@@ -66,6 +66,11 @@ class RadioConfig(Model):
         8.0, gt=0, description="Gamma shape of the tick-averaged fading power; 1 = Rayleigh"
     )
     interference_enabled: bool = True
+    loss_map: str | None = Field(
+        None,
+        pattern=r"^[A-Za-z0-9_-]{1,64}$",
+        description="Path loss from maps/<name>.npz instead of formula and shadowing",
+    )
     control_overhead_activity: float = Field(
         0.05, ge=0, le=1, description="Fraction of power an awake but idle cell still radiates"
     )
