@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
@@ -11,7 +12,8 @@ from typing import Any
 import numpy as np
 from scipy import stats
 
-from backend.controllers.base import ControlLoop, make_controller
+from backend.controllers.base import ControlLoop
+from backend.controllers.variants import build
 from backend.simulation.config import SimulationConfig
 from backend.simulation.engine import SimulationEngine
 
@@ -26,6 +28,7 @@ METRICS = (
     "latency_mean_ms",
     "mean_power_w",
     "energy_efficiency_kbit_per_j",
+    "overload_trips",
 )
 
 
@@ -40,7 +43,7 @@ class Difference:
 
 
 def run_one(config: SimulationConfig, controller: str) -> dict[str, Any]:
-    loop = ControlLoop(SimulationEngine(config), make_controller(controller, config))
+    loop = ControlLoop(SimulationEngine(config), build(controller, config))
     engine = loop.engine
     time_s: list[float] = []
     quality: list[float] = []
@@ -50,6 +53,11 @@ def run_one(config: SimulationConfig, controller: str) -> dict[str, Any]:
             time_s.append(sample.time_s)
             quality.append(sample.network["qos_satisfied_ratio"][0])
     recoveries = analyse(time_s, quality, engine.log, loop.incidents)
+    decisions: Counter[str] = Counter()
+    for d in getattr(loop.controller, "decisions", []):
+        decisions[d.status] += 1
+        if d.verification:
+            decisions[f"judged: {d.verification.verdict}"] += 1
     return {
         "controller": controller,
         "seed": config.seed,
@@ -57,6 +65,7 @@ def run_one(config: SimulationConfig, controller: str) -> dict[str, Any]:
         "recoveries": [asdict(r) for r in recoveries],
         "incidents": len(loop.incidents),
         "actions": len(loop.actions),
+        "decisions": decisions,
         "refused_actions": sum(a.outcome != "applied" for a in loop.actions),
     }
 

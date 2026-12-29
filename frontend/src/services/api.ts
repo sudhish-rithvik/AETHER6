@@ -1,10 +1,12 @@
 import type {
   Config,
   Coverage,
+  Dependencies,
   Evaluation,
   ModelReport,
   Preset,
   SavedScenario,
+  Savings,
   SimulationEvent,
   StoredRun,
   Topology,
@@ -70,5 +72,11 @@ export const api = {
     horizon_s: number;
     assumed_failures: Record<string, number>;
   }) => call<Evaluation>("POST", "/twin/evaluate", body),
+  healingMode: (autonomous: boolean) => call("PUT", "/healing/mode", { autonomous }),
+  plan: () => call("POST", "/healing/evaluate"),
+  decide: (verb: "execute" | "rollback", decision: number) =>
+    call("POST", `/healing/${verb}`, { decision }),
+  dependencies: () => call<Dependencies | null>("GET", "/twin/dependencies"),
+  savings: () => call<Savings | null>("GET", "/energy/recommendations"),
   runs: () => call<StoredRun[]>("GET", "/runs"),
 };

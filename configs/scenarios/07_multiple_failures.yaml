@@ -1,7 +1,7 @@
 name: multiple_failures
 description: >-
   Three sites fail one after another under doubled demand (spec scenario 7). The failures are
-  scheduled: overload does not itself cause failures in this version.
+  scheduled and do not follow from the overload; for that, see scenario 13.
 traffic: {scale: 2}
 events:
   - {type: bs_failure, target: BS-001, time_s: 150, duration_s: 350}

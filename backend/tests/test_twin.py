@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from backend.app.main import create_app
 from backend.app.settings import Settings
 from backend.controllers.base import Action, execute, observation
+from backend.digital_twin.cascade import dependencies
 from backend.digital_twin.counterfactual import METRICS, Option, evaluate
 from backend.digital_twin.state_manager import StateManager
 from backend.digital_twin.synchronization import Check, DigitalTwin
@@ -215,3 +216,30 @@ def test_twin_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             {"options": [{"name": "x", "actions": [{"kind": "wake", "station": "BS-001"}]}]},
         ):
             assert client.post("/api/twin/evaluate", json={**body, **bad}).status_code == 422
+
+
+def test_dependency_graph() -> None:
+    engine, twin = follow(30, traffic={"scale": 1.5})
+    graph = dependencies(twin.state)
+    assert [c.station for c in graph.chains] == engine.stations.ids
+    np.testing.assert_allclose(np.diag(graph.spill), 0)
+    for i, chain in enumerate(graph.chains):
+        assert chain.load_after[i] == 0  # it is gone
+        others = np.arange(len(graph.ids)) != i
+        gained = (chain.load_after - graph.load)[others]
+        np.testing.assert_allclose(gained, graph.spill[i][others], atol=1e-9)
+    # With a low limit every failure topples more stations, and none of them twice
+    for chain in dependencies(twin.state, limit=0.05).chains:
+        assert chain.followers and len({chain.station, *chain.followers}) == 1 + len(
+            chain.followers
+        )
+
+
+def test_relayed_station_falls_with_its_helper() -> None:
+    engine, twin = follow(20)
+    engine.relay_backhaul("BS-001", "BS-002")
+    sample = engine.step()
+    assert sample is not None
+    twin.observe(observation(sample))
+    chain = next(c for c in dependencies(twin.state).chains if c.station == "BS-002")
+    assert chain.load_after[0] == 0

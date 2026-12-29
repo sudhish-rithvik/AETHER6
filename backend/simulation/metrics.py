@@ -28,6 +28,7 @@ class MetricsAccumulator:
         self.device_ticks = self.service_ticks = self.qos_ticks = 0
         self.critical_ticks = self.critical_service_ticks = 0
         self.handovers = self.drops = 0
+        self.overload_trips = 0
         self.latency_sum = 0.0
         self.latency_histogram = np.zeros(len(LATENCY_EDGES_S) - 1, dtype=np.int64)
         self.energy_j = np.zeros(len(bs_ids))
@@ -96,6 +97,7 @@ class MetricsAccumulator:
             / 1e3,
             "handovers": self.handovers,
             "dropped_connections": self.drops,
+            "overload_trips": self.overload_trips,
             "energy_kj_per_base_station": dict(
                 zip(self.bs_ids, (self.energy_j / 1e3).tolist(), strict=True)
             ),

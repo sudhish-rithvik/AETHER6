@@ -18,7 +18,7 @@ from .channel import (
     sinr_linear,
     spectral_efficiency,
 )
-from .config import AnyEvent, SimulationConfig
+from .config import AnyEvent, FailureEvent, SimulationConfig
 from .energy import PowerModel
 from .failure_injection import FailureInjector, LogEntry, begin_wake
 from .metrics import MetricsAccumulator
@@ -31,6 +31,7 @@ from .units import BoolArray, FloatArray, IntArray, dbm_to_watt, linear_to_db, w
 from .user_equipment import Devices, update_association
 
 SUBCARRIERS_PER_PRB = 12
+OVERLOAD_TRIP = "overload_trip"
 STREAMS = ("topology", "placement", "mobility", "traffic", "shadowing", "fading", "sensors")
 
 
@@ -89,6 +90,7 @@ class SimulationEngine:
         self.injector = FailureInjector(self.stations.ids)
         for event in config.events:
             self.injector.add(event)
+        self.overload_s = np.zeros(len(self.stations))  # time saturated, net of rest
         self.tick = 0
         self.log: list[LogEntry] = []
         self.telemetry = TelemetryCollector(config)
@@ -193,6 +195,7 @@ class SimulationEngine:
         bs.activity = np.where(bs.active, overhead + (1 - overhead) * share, 0.0)
         radiated_w = dbm_to_watt(bs.effective_tx_power_dbm(self.config.health)) * bs.activity
 
+        self._overload(result.prb_utilisation, now, dt)
         self.tick += 1
         rows = np.arange(len(ue))
         tick = TickResult(
@@ -353,6 +356,24 @@ class SimulationEngine:
             bs.mode[index] = BSMode.ACTIVE
             bs.wake_remaining_s[index] = 0.0
             self.log.append(LogEntry(now, "bs_active", bs.ids[index]))
+
+    def _overload(self, load: FloatArray, now: float, dt: float) -> None:
+        limits, bs = self.config.overload, self.stations
+        if not limits.enabled:
+            return
+        saturated = bs.active & (load >= limits.load_threshold)
+        self.overload_s = np.where(saturated, self.overload_s + dt, self.overload_s - dt)
+        self.overload_s = np.where(bs.active, np.maximum(self.overload_s, 0), 0)
+        for index in np.flatnonzero(self.overload_s >= limits.time_to_trip_s - 1e-9):
+            station = bs.ids[index]
+            self.overload_s[index] = 0
+            self.log.append(LogEntry(now + dt, OVERLOAD_TRIP, station))
+            self.metrics.overload_trips += 1
+            self.injector.add(
+                FailureEvent(
+                    type="bs_failure", target=station, time_s=now + dt, duration_s=limits.restart_s
+                )
+            )
 
     def _mean_received_power_w(self) -> FloatArray:
         """Received power (devices, sites) before fast fading; 0 for silent stations."""

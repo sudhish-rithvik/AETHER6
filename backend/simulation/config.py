@@ -379,6 +379,19 @@ class HealthConfig(Model):
     temperature_noise_c: float = Field(1.0, ge=0)
 
 
+class OverloadConfig(Model):
+    """Overload failures: a station that stays saturated for too long shuts down and restarts.
+
+    This lets one failure cause others, because neighbours inherit the load. Off by default. The
+    figures are assumptions for experiments, not taken from real equipment.
+    """
+
+    enabled: bool = False
+    load_threshold: float = Field(0.98, gt=0, le=1)
+    time_to_trip_s: float = Field(60.0, gt=0, description="Time above the threshold, net of rest")
+    restart_s: float = Field(90.0, gt=0)
+
+
 class TelemetryConfig(Model):
     interval_s: float = Field(1.0, gt=0)
     history_window_s: float = Field(120.0, gt=0, description="In-memory rolling window")
@@ -468,6 +481,7 @@ class SimulationConfig(Model):
     association: AssociationConfig = Field(default_factory=AssociationConfig)
     scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)
     health: HealthConfig = Field(default_factory=HealthConfig)
+    overload: OverloadConfig = Field(default_factory=OverloadConfig)
     telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
     events: tuple[AnyEvent, ...] = ()
 

@@ -1,0 +1,3 @@
+name: quiet_night
+description: Little demand for the whole run, so energy can be saved (nothing fails)
+traffic: {scale: 0.3}

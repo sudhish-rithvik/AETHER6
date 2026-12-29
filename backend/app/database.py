@@ -120,6 +120,16 @@ class ActionRow(Base):
     outcome: Mapped[str]
 
 
+class DecisionRow(Base):
+    """What the unified controller considered, chose and observed afterwards."""
+
+    __tablename__ = "controller_decisions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = _run_key()
+    time_s: Mapped[float]
+    decision: Mapped[dict[str, Any]]
+
+
 class TwinEvaluationRow(Base):
     """What the digital twin predicted for a set of options."""
 

@@ -207,6 +207,56 @@ export interface Coverage {
   sinr_db: (number | null)[];
 }
 
+/** Rough estimate from the digital twin; loads are shares of a station's resources. */
+export interface Dependencies {
+  time_s: number;
+  overload_limit: number;
+  base_station_ids: string[];
+  load: number[];
+  spill: number[][];
+  chains: { station: string; load_after: number[]; followers: string[] }[];
+}
+
+export interface Savings {
+  time_s: number;
+  degraded: boolean;
+  options: {
+    name: string;
+    actions: { kind: string; station: string; value: number | string | null }[];
+    saved_w: number;
+    quality_change: number;
+    peak_load: number;
+    failure_loss: number | null;
+    problem: string | null;
+  }[];
+}
+
+/** Utility of one option, in points: percent of all devices with their quality target met. */
+export interface DecisionOption {
+  name: string;
+  utility: number;
+  benefit: number;
+  energy: number;
+  cost: number;
+  risk: number;
+  parts: Record<string, number>;
+  violation: string | null;
+}
+
+export interface Decision {
+  id: number;
+  time_s: number;
+  trigger: string;
+  mode: "twin" | "rules" | "energy" | "precaution";
+  chosen: string;
+  explanation: string;
+  actions: { kind: string; station: string; value: number | string | null }[];
+  options: DecisionOption[];
+  confidence: number;
+  status: "no action" | "executed" | "proposed" | "expired" | "rolled back";
+  verification: { time_s: number; expected: number; observed: number; verdict: string } | null;
+}
+
 export type SimulationEvent = {
   type: string;
   time_s: number;

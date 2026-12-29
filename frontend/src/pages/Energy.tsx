@@ -1,4 +1,5 @@
 import { PageTitle, Panel, StateBadge, Tile } from "../components/ui";
+import { SavingsPanel } from "../components/SavingsPanel";
 import { number, percent } from "../services/format";
 import { useNetwork } from "../stores/network";
 import { stationLook } from "../visualization/NetworkMap";
@@ -7,10 +8,11 @@ import { TimeSeries } from "../visualization/TimeSeries";
 export default function Energy() {
   const stations = useNetwork((s) => s.stations);
   const row = useNetwork((s) => s.rows.at(-1));
+  const runId = useNetwork((s) => s.simulation?.run_id);
   const peak = Math.max(...stations.map((s) => s.power_w), 1);
   return (
     <>
-      <PageTitle note="Simulated consumption under the EARTH-based power model. Automatic energy optimisation is not built yet.">
+      <PageTitle note="Simulated consumption under the EARTH-based power model. The Aether6 controller saves energy by itself; choose it on the Scenarios page.">
         Energy
       </PageTitle>
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -37,6 +39,9 @@ export default function Energy() {
             { key: "energy_efficiency_kbit_per_j", name: "Efficiency", colour: "--series-1" },
           ]}
         />
+      </div>
+      <div className="mt-4">
+        <SavingsPanel key={runId} />
       </div>
       <div className="mt-4">
         <Panel title="Power by station">

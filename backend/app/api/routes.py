@@ -31,7 +31,7 @@ class CreateRequest(Body):
     preset: str | None = None
     config: SimulationConfig | None = None
     seed: int | None = Field(None, ge=0)
-    controller: Literal["none", "reactive"] = "none"
+    controller: Literal["none", "reactive", "energy", "unified", "aether6"] = "none"
 
 
 class SpeedRequest(Body):
@@ -140,6 +140,57 @@ def actions(request: Request, since: Annotated[int, Query(ge=0)] = 0) -> list[di
     return _service(request).actions_since(since)
 
 
+class ModeRequest(Body):
+    autonomous: bool = Field(description="False: the controller only recommends")
+
+
+class DecisionRequest(Body):
+    decision: int = Field(ge=1)
+
+
+@router.get("/healing/incidents", tags=["self-healing"])
+def healing_incidents(request: Request) -> list[dict[str, Any]]:
+    return _service(request).incidents()
+
+
+@router.get("/healing/actions", tags=["self-healing"])
+def healing_actions(request: Request) -> list[dict[str, Any]]:
+    return _service(request).actions_since(0)
+
+
+@router.get("/healing/decisions", tags=["self-healing"])
+def healing_decisions(request: Request) -> dict[str, Any]:
+    """Every decision of the unified controller, with all options it weighed."""
+    return _service(request).healing_state()
+
+
+@router.put("/healing/mode", tags=["self-healing"])
+def healing_mode(request: Request, body: ModeRequest) -> dict[str, Any]:
+    """Applies to the current and to all later runs."""
+    _service(request).set_autonomous(body.autonomous)
+    return {"autonomous": body.autonomous}
+
+
+@router.post("/healing/evaluate", tags=["self-healing"], status_code=202)
+def healing_evaluate(request: Request) -> None:
+    """Have the controller weigh its options with the next telemetry sample."""
+    _service(request).plan()
+
+
+@router.post("/healing/execute", tags=["self-healing"])
+def healing_execute(request: Request, body: DecisionRequest) -> dict[str, Any]:
+    """Carry out a proposal. Only the newest one can still be approved."""
+    _service(request).approve(body.decision)
+    return _service(request).healing_state()
+
+
+@router.post("/healing/rollback", tags=["self-healing"])
+def healing_rollback(request: Request, body: DecisionRequest) -> dict[str, Any]:
+    """Restore the settings from before the newest executed decision."""
+    _service(request).revert(body.decision)
+    return _service(request).healing_state()
+
+
 # --- prediction ---------------------------------------------------------------------------------
 
 
@@ -194,6 +245,12 @@ def twin_confidence(request: Request) -> dict[str, Any] | None:
     state = _service(request).twin_state()
     keys = ("time_s", "confidence", "error", "max_error", "degraded")
     return {k: state[k] for k in keys} if state else None
+
+
+@router.get("/twin/dependencies", tags=["digital twin"])
+def twin_dependencies(request: Request) -> dict[str, Any] | None:
+    """Who would inherit the load of each station, and which overloads could follow."""
+    return _service(request).dependencies()
 
 
 @router.post("/twin/evaluate", tags=["digital twin"])
@@ -318,6 +375,18 @@ def energy(request: Request) -> dict[str, Any]:
     keys = ("energy_kj", "mean_power_w", "energy_efficiency_kbit_per_j")
     station = "energy_kj_per_base_station"
     return {k: result[k] if result else None for k in (*keys, station)}
+
+
+@router.get("/energy/recommendations", tags=["energy"])
+def energy_recommendations(request: Request) -> dict[str, Any] | None:
+    """Stations that could sleep or lower their power now, each checked against the constraints."""
+    return _service(request).savings()
+
+
+@router.post("/energy/optimize", tags=["energy"], status_code=202)
+def energy_optimize(request: Request) -> None:
+    """Have the controller look for savings with the next telemetry sample."""
+    _service(request).save_energy()
 
 
 # --- scenarios --------------------------------------------------------------------------------

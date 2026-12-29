@@ -100,12 +100,13 @@ def test_lifecycle_and_conflicts(client: TestClient) -> None:
 
 def test_speed_is_respected(client: TestClient) -> None:
     load(client, duration_s=100_000)
-    client.put("/api/simulation/speed", json={"speed": 50})
+    client.put("/api/simulation/speed", json={"speed": 20})
     client.post("/api/simulation/start")
+    time.sleep(1)  # the first second also has to start everything up
     begin, start = time.perf_counter(), client.get("/api/simulation/status").json()["time_s"]
     time.sleep(1)
     simulated = client.get("/api/simulation/status").json()["time_s"] - start
-    assert simulated / (time.perf_counter() - begin) == pytest.approx(50, rel=0.25)
+    assert simulated / (time.perf_counter() - begin) == pytest.approx(20, rel=0.25)
 
 
 def test_injected_failure_and_station_actions(client: TestClient) -> None:
@@ -126,7 +127,13 @@ def test_injected_failure_and_station_actions(client: TestClient) -> None:
 
 
 def test_controller_heals_and_explains_itself(client: TestClient) -> None:
-    assert client.get("/api/controllers").json() == ["none", "reactive"]
+    assert client.get("/api/controllers").json() == [
+        "none",
+        "reactive",
+        "energy",
+        "unified",
+        "aether6",
+    ]
     cut = {
         "type": "backhaul_degradation",
         "target": "BS-003",

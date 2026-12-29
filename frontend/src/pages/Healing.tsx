@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { PageTitle, Panel, StateBadge, Tile } from "../components/ui";
 import { clock, CONTROLLER_NAMES, describeAction, INCIDENT_NAMES, number } from "../services/format";
+import { Decisions } from "../components/Decisions";
 import { useNetwork } from "../stores/network";
 
 const SHOWN = 200;
@@ -9,6 +10,7 @@ export default function Healing() {
   const incidents = useNetwork((s) => s.incidents);
   const actions = useNetwork((s) => s.actions);
   const controller = useNetwork((s) => s.simulation?.controller ?? "none");
+  const planned = controller === "unified" || controller === "aether6";
   const open = incidents.filter((i) => i.closed_s === null);
   const refused = actions.filter((a) => a.outcome !== "applied").length;
   if (controller === "none") {
@@ -30,7 +32,13 @@ export default function Healing() {
   }
   return (
     <>
-      <PageTitle note="Reacts to fixed thresholds on telemetry. It does not predict, and it does not check an action before taking it.">
+      <PageTitle
+        note={
+          planned
+            ? "Tries its options in the digital twin, weighs benefit against risk, and checks afterwards whether the network really improved."
+            : "Reacts to fixed thresholds on telemetry. It does not predict, and it does not check an action before taking it."
+        }
+      >
         Self-healing
       </PageTitle>
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -43,6 +51,7 @@ export default function Healing() {
           note={refused ? `${refused} refused by the network` : undefined}
         />
       </div>
+      {planned && <Decisions />}
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Panel title="Incidents">
           {incidents.length === 0 ? (

@@ -1,0 +1,6 @@
+name: cascade
+description: A busy network in which overload shuts stations down, so that one failure can cause others
+traffic: {scale: 1.75}
+overload: {enabled: true}
+events:
+  - {type: bs_failure, target: BS-001, time_s: 120, duration_s: 240}

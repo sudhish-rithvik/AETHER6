@@ -8,7 +8,7 @@
 | 3 | Reactive self-healing baseline | Done: [results](self_healing.md) |
 | 4 | Datasets, failure and congestion prediction, anomaly detection | Done: [results](prediction.md) |
 | 5 | Digital twin | Done: [results](digital_twin.md) |
-| 6 | Risk-aware unified controller | Next |
+| 6 | Risk-aware unified controller | Done: [results](unified_controller.md) |
 | 7 | Energy optimisation | Sleep, wake-up and the power model are ready |
 | 8 | Optional NVIDIA integrations | |
 | 9 | Reinforcement learning | |

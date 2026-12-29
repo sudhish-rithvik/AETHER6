@@ -1,0 +1,6 @@
+name: failure_at_night
+description: Moderate demand invites saving energy, then two stations fail one after the other
+traffic: {scale: 0.8}
+events:
+  - {type: bs_failure, target: BS-001, time_s: 300, duration_s: 200}
+  - {type: bs_failure, target: BS-004, time_s: 360, duration_s: 140}

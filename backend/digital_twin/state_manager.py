@@ -81,6 +81,7 @@ class StateManager:
         plain["events"] = []
         # Not known to an operator: the demand is measured instead
         plain["traffic"].update(scale=1.0, daily_amplitude=0.0)
+        plain["overload"]["enabled"] = False
         known = SimulationConfig.model_validate(plain)
         engine = TwinEngine(known)  # the seed is needed for the map only
         engine.config = known.model_copy(update={"seed": seed})
@@ -100,6 +101,7 @@ class StateManager:
         self._shadow = np.zeros((m, n))  # expected shadowing of every link
         self._shadow_var = np.ones((m, n))  # 0: just measured, 1: nothing known
         self._shortfall_db = np.zeros(m)
+        self.measured_load = np.zeros(n)  # smoothed
         self._offered = np.zeros(n)
         self._subscribed = np.zeros(n)
         self._capacity = np.ones(n)  # real capacity relative to what the twin would expect
@@ -149,6 +151,8 @@ class StateManager:
         now.health, now.health_slope = self._health_trend()
         bs.health[:] = now.health
 
+        utilisation = np.asarray(table["resource_utilisation"], dtype=float)
+        self.measured_load += self._gain(0.1) * (utilisation - self.measured_load)
         overhead = self.engine.config.radio.control_overhead_activity
         usable = bs.available_prb(self.engine.config.radio.num_prb, self.engine.config.health)
         share = table["resource_utilisation"] * usable / self.engine.config.radio.num_prb
@@ -271,6 +275,15 @@ class StateManager:
     def copy(self) -> StateManager:
         """Independent copy, for evaluations that run while the original keeps following."""
         return copy.deepcopy(self, {id(self.engine): self.engine.clone()})
+
+    def expected_power(self) -> tuple[FloatArray, FloatArray]:
+        """Of every link: the level that decides on the serving cell (dB), and the expected
+        received power (W). Zero for stations that are off."""
+        engine, bs = self.engine, self.engine.stations
+        power = bs.effective_tx_power_dbm(engine.config.health) + self._gain_db
+        level = power + bs.cell_offset_db - self._loss - self._sigma * self._shadow
+        received = dbm_to_watt(power - self._loss) * self._mean_shadow_factor()
+        return np.asarray(level), np.where(bs.active, received, 0.0)
 
     # --- possible presents ----------------------------------------------------------------
 

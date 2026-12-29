@@ -85,9 +85,11 @@ class ControlLoop:
     def step(self) -> TelemetrySample | None:
         sample = self.engine.step()
         if sample is not None and self.controller is not None:
-            for action in self.controller.decide(observation(sample)):
-                self.actions.append(self._apply(action))
+            self.perform(self.controller.decide(observation(sample)))
         return sample
+
+    def perform(self, actions: list[Action]) -> None:
+        self.actions += [self._apply(action) for action in actions]
 
     def _apply(self, action: Action) -> ActionRecord:
         outcome = "applied"
@@ -122,7 +124,7 @@ def execute(engine: SimulationEngine, action: Action) -> None:
         engine.set_cell_offset(station, float(value))
 
 
-CONTROLLERS = ("none", "reactive")
+CONTROLLERS = ("none", "reactive", "energy", "unified", "aether6")
 
 
 def make_controller(name: str, config: SimulationConfig) -> Controller | None:
@@ -132,4 +134,14 @@ def make_controller(name: str, config: SimulationConfig) -> Controller | None:
         return None
     if name == "reactive":
         return ReactiveController(config)
+    if name == "energy":
+        from .energy import EnergyRules
+
+        return EnergyRules(config)
+    if name in ("unified", "aether6"):
+        from .energy import EnergySettings
+        from .unified import UnifiedController, UnifiedSettings
+
+        saving = EnergySettings() if name == "aether6" else None
+        return UnifiedController(config, UnifiedSettings(energy=saving))
     raise ValueError(f"unknown controller {name!r}; choose from {', '.join(CONTROLLERS)}")

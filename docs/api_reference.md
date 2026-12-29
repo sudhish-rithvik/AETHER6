@@ -8,12 +8,15 @@ does not show.
 
 - There is one simulation. `POST /api/simulation/create` replaces it, with either
   `{"preset": "01_base_station_failure"}` or `{"config": {...}}`, an optional `seed`
-  and an optional `controller` (`none` or `reactive`).
+  and an optional `controller` (see `GET /api/controllers`).
 - `POST /api/simulation/{start|pause|resume|stop|reset}`. `reset` starts the same scenario over.
 - `PUT /api/simulation/speed` with `{"speed": 10}` runs ten times faster than real time; `0` means
   as fast as possible.
 - `POST /api/events` injects a fault now; the `time_s` of the event is replaced by the current time.
 - A run changed by hand has `manual_actions > 0`. Its configuration alone does not reproduce it.
+- The unified controller acts by itself or only recommends (`PUT /api/healing/mode`). A proposal is
+  carried out with `POST /api/healing/execute`, and the newest decision undone with
+  `POST /api/healing/rollback`.
 - Errors: 409 the command does not fit the current state, 422 invalid input, 403 request from a
   foreign web page, 400 unexpected host name.
 

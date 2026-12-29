@@ -92,20 +92,23 @@ async def events(socket: WebSocket) -> None:
 
 @router.websocket("/ws/healing")
 async def healing(socket: WebSocket) -> None:
-    """All incidents whenever one opens or closes, and the new controller actions."""
+    """All incidents and decisions whenever one changes, and the new controller actions."""
     service: SimulationService = socket.app.state.service
-    seen: dict[str, Any] = {"run_id": "", "incidents": None, "actions": 0}
+    seen: dict[str, Any] = {"run_id": "", "incidents": None, "actions": 0, "decisions": None}
 
     def poll() -> Any | None:
         with service.lock:
             if service.run_id != seen["run_id"]:
-                seen.update(run_id=service.run_id, incidents=None, actions=0)
+                seen.update(run_id=service.run_id, incidents=None, actions=0, decisions=None)
             incidents = service.incidents()
             actions = service.actions_since(seen["actions"])
-            if incidents == seen["incidents"] and not actions:
+            state = service.healing_state()
+            same = incidents == seen["incidents"] and state == seen["decisions"]
+            if same and not actions:
                 return None
-            seen.update(incidents=incidents, actions=seen["actions"] + len(actions))
-            return {"run_id": service.run_id, "incidents": incidents, "actions": actions}
+            count = seen["actions"] + len(actions)
+            seen.update(incidents=incidents, actions=count, decisions=state)
+            return {"run_id": service.run_id, "incidents": incidents, "actions": actions, **state}
 
     await _stream(socket, poll)
 

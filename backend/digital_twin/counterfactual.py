@@ -45,12 +45,25 @@ class Outcome:
     station_load: FloatArray  # (future, station), mean over the horizon
 
     def mean(self, metric: str) -> float:
-        return float(np.nanmean(self.values[:, METRICS.index(metric)]))
+        return float(np.nanmean(self.metric(metric)))
+
+    def metric(self, name: str) -> FloatArray:
+        return np.asarray(self.values[:, METRICS.index(name)])
 
     def change(self, reference: Outcome, metric: str) -> FloatArray:
         """Per future, so that luck shared by both options cancels out."""
-        column = METRICS.index(metric)
-        return np.asarray(self.values[:, column] - reference.values[:, column])
+        return np.asarray(self.metric(metric) - reference.metric(metric))
+
+
+def feasible(state: StateManager, option: Option) -> bool:
+    """Whether the network would accept the commands right now."""
+    world = state.engine.clone()
+    try:
+        for action in option.actions:
+            execute(world, action)
+    except ValueError:
+        return False
+    return True
 
 
 def evaluate(

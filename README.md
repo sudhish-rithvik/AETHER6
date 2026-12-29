@@ -3,10 +3,9 @@
 **Predict. Adapt. Heal.** A simulation-first research platform for self-healing, energy-aware
 wireless networks.
 
-> **Status: Phase 5 of 10.** What works today is the network simulator, a live dashboard, a reactive
-> self-healing controller with fixed thresholds, models that predict failures and load, and a digital
-> twin that tries out actions. No controller uses the last two yet, and there is no energy optimiser;
-> see the
+> **Status: Phase 6 of 10.** What works today: the network simulator, a live dashboard, models that
+> predict failures and load, a digital twin, and a self-healing controller that tries its actions in
+> the twin and undoes them if they do not help. Energy saving is built but not evaluated yet; see the
 > [roadmap](docs/development_roadmap.md). All output is simulated. This is an exploratory,
 > 6G-oriented project, not a standards-compliant 6G network.
 
@@ -67,6 +66,7 @@ A telemetry row stamped `t` covers the interval that ends at `t`.
 - [Simulation models](docs/simulation_models.md): equations, parameters and sources
 - [Self-healing](docs/self_healing.md): the controller and measured results
 - [Prediction](docs/prediction.md): datasets, models and test results, including what did not work
+- [Unified controller](docs/unified_controller.md): how it decides, results against the fixed rules
 - [Digital twin](docs/digital_twin.md): what it may know, how it checks itself, measured accuracy
 - [Limitations](docs/limitations.md): read this before using any number
 - [Research methodology](docs/research_methodology.md) and [novelty hypotheses](docs/novelty_hypotheses.md)

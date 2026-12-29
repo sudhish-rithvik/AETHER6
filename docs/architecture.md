@@ -53,6 +53,13 @@ possible futures, and `synchronization` compares forecasts with reality. The twi
 simulator's engine with estimated conditions in place of the fault injector. See
 [digital twin](digital_twin.md).
 
+## Unified controller (`backend/controllers/unified.py`, `risk.py`, `energy.py`)
+
+Owns a digital twin, tries its options there and scores them (`risk.py`). It implements the same
+`Controller` protocol as the baselines, so the control loop, the experiments and the server treat all
+of them alike. See [unified controller](unified_controller.md). `variants.py` names the baselines and
+the versions with one part removed.
+
 ## Server (`backend/app`)
 
 `service` runs one simulation in a background thread and is the only code that touches its engine;
@@ -91,6 +98,8 @@ page shows a feature that does not exist yet.
 | 18 | Predictions are calculated when a viewer asks, outside the simulation's lock | They take about 37 ms, against 3 ms for a simulated second |
 | 19 | The twin is built from telemetry instead of cloning the simulator | A clone knows hidden health and the exact shadowing of every link, so its what-ifs would look better than they could be. Replaces decision 4 for all controllers |
 | 20 | The live twin makes at most one forecast per real second | Its checks slowed a run at 50x speed down to 15x. Experiments keep every check |
+| 21 | Overload failures exist in the simulator, but only on request, and the twin does not know the rule | Cascades need a cause. Giving the twin the exact rule would flatter it |
+| 22 | The fixed rules are always one of the options, and take over when the twin is out of step | The controller then has a sound default instead of doing nothing |
 
 Decisions 8 and 9 were changed after inspecting results; the earlier values are recorded here
 because they affect comparability.

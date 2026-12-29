@@ -39,7 +39,7 @@ class ReactiveController:
     actions, and settings chosen by hand are left alone unless an incident concerns them.
     """
 
-    name = "reactive"
+    name: str = "reactive"
 
     def __init__(self, config: SimulationConfig, settings: ReactiveSettings | None = None) -> None:
         topo = config.topology

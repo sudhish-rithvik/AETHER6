@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { FailureEffects } from "../components/FailureEffects";
 import { Button, Field, inputClass, PageTitle, Panel, StateBadge, Tile } from "../components/ui";
 import { api } from "../services/api";
 import { clock, describeAction, number, percent } from "../services/format";
@@ -362,6 +363,7 @@ export default function Twin() {
           />
         )}
         {result && result.run === runId && <Result result={result.data} />}
+        {started && <FailureEffects key={runId} />}
       </div>
     </>
   );

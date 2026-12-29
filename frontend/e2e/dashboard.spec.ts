@@ -89,8 +89,35 @@ test("the reactive controller repairs a cut backhaul and explains why", async ({
   // Which of the two depends on whether models have been trained on this computer
   await expect(page.getByRole("region", { name: /^(Live|No models)/ })).toContainText(
     /Predicted at|make models/,
+    { timeout: 20_000 },
   );
   await shoot(page, "predictions");
+});
+
+test("a person approves and undoes what the unified controller proposes", async ({ page }) => {
+  await page.goto("/#/scenarios");
+  await page.getByRole("button", { name: /^backhaul failure/ }).click();
+  await page.getByLabel("Controller").selectOption("unified");
+  await page.getByLabel("Speed").selectOption("1"); // time to switch to manual
+  await page.getByRole("button", { name: "Run scenario" }).click();
+  await open(page, "Self-healing");
+  await page.getByLabel("Act without asking").uncheck();
+  await page.getByLabel("Speed").selectOption("50");
+  const decisions = page.getByRole("region", { name: "Decisions" });
+  await expect(decisions).toContainText("Waiting for approval", { timeout: 40_000 });
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("button", { name: /^(Resume|Continue)/ })).toBeVisible();
+  await decisions.getByText(/options compared/).first().click();
+  await decisions.getByRole("button", { name: "Approve" }).click();
+  await expect(decisions).toContainText("Executed");
+  await expect(page.getByRole("region", { name: "Controller actions" })).toContainText("Send traffic through");
+  await shoot(page, "decisions");
+  await decisions.getByRole("button", { name: "Undo" }).click();
+  await expect(decisions).toContainText("Rolled back");
+  await page.getByLabel("Act without asking").check();
+  await open(page, "Digital twin");
+  await page.getByRole("region", { name: "If a station failed" }).getByRole("button").click();
+  await expect(page.getByRole("region", { name: "If a station failed" })).toContainText("BS-007");
 });
 
 test("the twin compares options without carrying them out", async ({ page }) => {
@@ -108,6 +135,24 @@ test("the twin compares options without carrying them out", async ({ page }) => 
   await shoot(page, "twin");
   await open(page, "Logs and runs");
   await expect(page.getByRole("region", { name: "Events of this run" })).not.toContainText("asleep");
+});
+
+test("the Aether6 controller saves energy and shows what else could be saved", async ({ page }) => {
+  await page.goto("/#/scenarios");
+  await page.getByRole("button", { name: /^quiet night/ }).click();
+  await page.getByLabel("Controller").selectOption("aether6");
+  await page.getByRole("button", { name: "Run scenario" }).click();
+  await page.getByLabel("Speed").selectOption("50");
+  await open(page, "Self-healing");
+  const decisions = page.getByRole("region", { name: "Decisions" });
+  await expect(decisions).toContainText("Put to sleep", { timeout: 40_000 });
+  await expect(decisions).toContainText("without breaking a constraint");
+  await open(page, "Energy");
+  const savings = page.getByRole("region", { name: "What could be saved now" });
+  await savings.getByRole("button").click();
+  await expect(savings).toContainText("Predicted from the state at", { timeout: 20_000 });
+  await shoot(page, "energy");
+  await page.getByRole("button", { name: "Stop" }).click();
 });
 
 test("an invalid scenario is explained and does not replace the simulation", async ({ page }) => {

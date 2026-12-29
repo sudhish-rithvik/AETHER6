@@ -13,6 +13,7 @@ import yaml
 from pydantic import ValidationError
 
 from .controllers.base import CONTROLLERS, ControlLoop, make_controller
+from .controllers.variants import ALL
 from .simulation.config import SimulationConfig, load_config
 from .simulation.engine import SimulationEngine
 from .simulation.recorder import RunRecorder
@@ -63,7 +64,7 @@ def _parser() -> argparse.ArgumentParser:
 
     compare = with_config("compare", "compare controllers on the same seeds")
     compare.add_argument(
-        "--controllers", nargs="+", choices=CONTROLLERS, default=list(CONTROLLERS),
+        "--controllers", nargs="+", choices=ALL, default=["none", "reactive"],
         help="the first one is the reference",
     )  # fmt: skip
     compare.add_argument("--seeds", type=int, default=8, help="number of seeds, from --seed on")

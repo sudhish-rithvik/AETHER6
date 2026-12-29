@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { api } from "../services/api";
 import type {
   ControllerAction,
+  Decision,
   Devices,
   Frame,
   Incident,
@@ -30,6 +31,8 @@ interface NetworkStore {
   healingRun: string;
   incidents: Incident[];
   actions: ControllerAction[];
+  decisions: Decision[];
+  autonomous: boolean;
   predictions: Predictions | null;
   twin: TwinState | null;
   notice: string | null;
@@ -53,6 +56,8 @@ export const useNetwork = create<NetworkStore>()((set) => ({
   healingRun: "",
   incidents: [],
   actions: [],
+  decisions: [],
+  autonomous: true,
   predictions: null,
   twin: null,
   notice: null,
@@ -70,6 +75,7 @@ export const useNetwork = create<NetworkStore>()((set) => ({
         eventsRun: runId,
         incidents: state.healingRun === runId ? state.incidents : [],
         actions: state.healingRun === runId ? state.actions : [],
+        decisions: state.healingRun === runId ? state.decisions : [],
         healingRun: runId,
       };
     }),
@@ -155,8 +161,16 @@ export function connect(): () => void {
   open(
     "/ws/healing",
     () => useNetwork.setState({ incidents: [], actions: [] }),
-    (m: { run_id: string; incidents: Incident[]; actions: ControllerAction[] }) =>
-      useNetwork.getState().applyHealing(m.run_id, m.incidents, m.actions),
+    (m: {
+      run_id: string;
+      incidents: Incident[];
+      actions: ControllerAction[];
+      decisions: Decision[];
+      autonomous: boolean;
+    }) => {
+      useNetwork.getState().applyHealing(m.run_id, m.incidents, m.actions);
+      useNetwork.setState({ decisions: m.decisions, autonomous: m.autonomous });
+    },
   );
   open(
     "/ws/predictions",

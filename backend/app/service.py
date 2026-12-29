@@ -13,6 +13,9 @@ from typing import Any, Literal
 import numpy as np
 
 from backend.controllers.base import ControlLoop, make_controller, observation
+from backend.controllers.energy import EnergySettings, plan
+from backend.controllers.unified import Decision, UnifiedController, UnifiedSettings
+from backend.digital_twin.cascade import LIMIT, dependencies
 from backend.digital_twin.counterfactual import METRICS, Option, Outcome, evaluate
 from backend.digital_twin.state_manager import StateManager
 from backend.digital_twin.synchronization import DigitalTwin, TwinSettings
@@ -26,6 +29,7 @@ from .database import (
     ActionRow,
     BaseStationRow,
     Database,
+    DecisionRow,
     DeviceRow,
     EventRow,
     IncidentRow,
@@ -74,6 +78,8 @@ class SimulationService:
     ) -> None:
         self.predictor = predictor
         self.twin: DigitalTwin | None = None
+        self.planner: UnifiedController | None = None
+        self.autonomous = True
         self._evaluating = threading.Lock()
         self._forecast_at = 0.0  # real time of the last forecast
         self._predicting = threading.Lock()
@@ -107,6 +113,27 @@ class SimulationService:
     def twin_state(self) -> dict[str, Any] | None:
         with self.lock:
             return dict(clean(self.twin.describe())) if self.twin else None
+
+    def dependencies(self) -> dict[str, Any] | None:
+        """What a failure of each station would do to the others, as a quick estimate."""
+        with self.lock:
+            if self.twin is None or self.twin.state.time_s is None:
+                return None
+            state = self.twin.state.copy()
+        graph = dependencies(state)
+        return dict(
+            clean(
+                {
+                    "data_kind": "predicted",
+                    "time_s": state.time_s,
+                    "overload_limit": LIMIT,
+                    "base_station_ids": graph.ids,
+                    "load": graph.load,
+                    "spill": graph.spill,
+                    "chains": [asdict(c) for c in graph.chains],
+                }
+            )
+        )
 
     def evaluate(
         self,
@@ -150,6 +177,81 @@ class SimulationService:
                 result = {"id": row.id, **result}
         return result
 
+    # --- decisions ----------------------------------------------------------------------------
+
+    def healing_state(self) -> dict[str, Any]:
+        with self.lock:
+            decisions = self.planner.decisions if self.planner else []
+            return {
+                "autonomous": self.autonomous,
+                "decisions": [clean(decision_view(d)) for d in decisions],
+            }
+
+    def savings(self) -> dict[str, Any] | None:
+        """What could be switched down right now, tried in the twin. Changes nothing."""
+        with self.lock:
+            if self.twin is None or self.twin.error is None:
+                return None
+            state, degraded = self.twin.state.copy(), self.twin.degraded
+        defaults, settings = UnifiedSettings(), EnergySettings()
+        with self._evaluating:
+            checks = plan(state, defaults.horizon_s, defaults.futures, settings, set())
+        return dict(
+            clean(
+                {
+                    "data_kind": "predicted",
+                    "time_s": state.time_s,
+                    "degraded": degraded,
+                    "constraints": asdict(settings),
+                    "options": [
+                        {
+                            "name": c.option.name,
+                            "actions": [asdict(a) for a in c.option.actions],
+                            "saved_w": c.saved_w,
+                            "quality_change": c.gain,
+                            "peak_load": c.outcome.mean("peak_load"),
+                            "failure_loss": c.failure_loss,
+                            "problem": c.problem,
+                        }
+                        for c in checks
+                    ],
+                }
+            )
+        )
+
+    def save_energy(self) -> None:
+        with self.lock:
+            self._active_planner().save_now()
+
+    def set_autonomous(self, autonomous: bool) -> None:
+        with self.lock:
+            self.autonomous = autonomous
+            if self.planner:
+                self.planner.autonomous = autonomous
+
+    def plan(self) -> None:
+        with self.lock:
+            self._active_planner().consider()
+
+    def approve(self, number: int) -> None:
+        with self.lock:
+            planner = self._active_planner()
+            assert self.loop is not None
+            self.loop.perform(planner.approve(number))
+
+    def revert(self, number: int) -> None:
+        with self.lock:
+            planner = self._active_planner()
+            assert self.loop is not None
+            self.loop.perform(planner.revert(number))
+
+    def _active_planner(self) -> UnifiedController:
+        if self.planner is None:
+            raise Conflict("the unified controller is not running")
+        if self.status not in ("running", "paused"):
+            raise Conflict(f"the simulation is {self.status}")
+        return self.planner
+
     # --- lifecycle ------------------------------------------------------------------------
 
     def create(self, config: SimulationConfig, controller: str = "none") -> None:
@@ -158,10 +260,15 @@ class SimulationService:
             raise ValueError(f"devices x base stations must not exceed {self.max_links}")
         # Either may refuse its input; keep the old run in that case
         loop = ControlLoop(SimulationEngine(config), make_controller(controller, config))
-        twin = DigitalTwin(StateManager(config, TwinSettings().seed))
+        planner = loop.controller if isinstance(loop.controller, UnifiedController) else None
+        if planner:
+            planner.autonomous = self.autonomous
+            twin = planner.twin  # which it keeps up to date itself
+        else:
+            twin = DigitalTwin(StateManager(config, TwinSettings().seed))
         self._halt("stopped")
         with self.lock:
-            self.twin = twin
+            self.twin, self.planner = twin, planner
             self.loop, self.config, self.controller = loop, config, controller
             self.run_id = uuid.uuid4().hex[:12]
             self.status, self.error = "ready", None
@@ -381,7 +488,7 @@ class SimulationService:
                     self.latest = sample
                     if self.predictor:
                         self.predictor.observe(sample.base_stations)
-                    if self.twin:
+                    if self.twin and not self.planner:
                         self._follow(self.twin, sample)
                     row = {k: v[0] for k, v in sample.network.items()}
                     self.history.append((self.samples, clean(row)))
@@ -459,7 +566,10 @@ class SimulationService:
                 )
                 for a in actions
             )
-            if final:  # incidents change until they close, so they are written once
+            if final:  # incidents and decisions change until the end, so they are written once
+                for d in self.planner.decisions if self.planner else []:
+                    view = clean(decision_view(d))
+                    session.add(DecisionRow(run_id=self.run_id, time_s=d.time_s, decision=view))
                 for i in self.loop.incidents:
                     values = asdict(i)
                     number = values.pop("id")
@@ -473,6 +583,12 @@ class SimulationService:
         self._pending = []
         self._saved_events = len(self.engine.log)
         self._saved_actions = len(self.loop.actions)
+
+
+def decision_view(d: Decision) -> dict[str, Any]:
+    view = asdict(d)
+    view["options"] = [{"name": n, "utility": a.utility, **asdict(a)} for n, a in d.options]
+    return view
 
 
 def _outcome_view(outcome: Outcome, reference: Outcome) -> dict[str, Any]:

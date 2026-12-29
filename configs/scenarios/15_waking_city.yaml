@@ -1,0 +1,7 @@
+name: waking_city
+description: Demand is low at first and then grows fivefold in three steps
+traffic: {scale: 0.4}
+events:
+  - {type: traffic_scale, factor: 2, time_s: 240}
+  - {type: traffic_scale, factor: 1.6, time_s: 330}
+  - {type: traffic_scale, factor: 1.6, time_s: 420}

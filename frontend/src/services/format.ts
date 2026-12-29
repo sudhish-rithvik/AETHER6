@@ -28,6 +28,7 @@ export const EVENT_NAMES: Record<string, string> = {
 
 const LOG_NAMES: Record<string, string> = {
   bs_failed: "Station failed",
+  overload_trip: "Station shut down by overload",
   bs_restored: "Station restored",
   bs_sleeping: "Station asleep",
   bs_waking: "Station waking up",
@@ -48,6 +49,9 @@ export function describeLog(entry: LogEntry): string {
 export const CONTROLLER_NAMES: Record<string, string> = {
   none: "No controller",
   reactive: "Reactive self-healing",
+  energy: "Energy saving by load alone",
+  unified: "Self-healing with digital twin",
+  aether6: "Aether6: self-healing and energy",
 };
 
 export const INCIDENT_NAMES: Record<string, string> = {
