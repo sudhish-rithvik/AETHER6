@@ -1,0 +1,302 @@
+"""REST endpoints."""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal
+
+import yaml
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+
+from backend.simulation.config import AnyEvent, SimulationConfig, load_config
+from backend.simulation.engine import SimulationEngine
+
+from ..database import RunRow, ScenarioRow, TelemetryRow
+from ..service import SimulationService, clean, records
+
+router = APIRouter(prefix="/api")
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CreateRequest(Body):
+    """Either a preset name or a full configuration."""
+
+    preset: str | None = None
+    config: SimulationConfig | None = None
+    seed: int | None = Field(None, ge=0)
+
+
+class SpeedRequest(Body):
+    speed: float = Field(ge=0, le=1000, description="Simulated s per s; 0 = as fast as possible")
+
+
+class InjectRequest(Body):
+    event: AnyEvent = Field(description="Starts immediately; its time_s is ignored")
+
+
+class ActionRequest(Body):
+    action: Literal["sleep", "wake", "set_tx_power"]
+    value: float | None = None
+
+
+def _service(request: Request) -> SimulationService:
+    service: SimulationService = request.app.state.service
+    return service
+
+
+def _presets(request: Request) -> dict[str, SimulationConfig]:
+    presets: dict[str, SimulationConfig] = request.app.state.presets
+    return presets
+
+
+# --- simulation -------------------------------------------------------------------------------
+
+
+@router.post("/simulation/create", tags=["simulation"])
+def create(request: Request, body: CreateRequest) -> dict[str, Any]:
+    if (body.preset is None) == (body.config is None):
+        raise HTTPException(422, "give either a preset or a config")
+    config = body.config
+    if body.preset is not None:
+        config = _presets(request).get(body.preset)
+        if config is None:
+            raise HTTPException(404, f"unknown preset {body.preset!r}")
+    assert config is not None
+    if body.seed is not None:
+        config = config.model_copy(update={"seed": body.seed})
+    _service(request).create(config)
+    return _service(request).describe()
+
+
+@router.post("/simulation/{command}", tags=["simulation"])
+def control(
+    request: Request, command: Literal["start", "pause", "resume", "stop", "reset"]
+) -> dict[str, Any]:
+    service = _service(request)
+    getattr(service, command)()
+    return service.describe()
+
+
+@router.put("/simulation/speed", tags=["simulation"])
+def speed(request: Request, body: SpeedRequest) -> dict[str, Any]:
+    _service(request).set_speed(body.speed)
+    return _service(request).describe()
+
+
+@router.get("/simulation/status", tags=["simulation"])
+def status(request: Request) -> dict[str, Any]:
+    return _service(request).describe()
+
+
+@router.get("/simulation/state", tags=["simulation"])
+def state(request: Request) -> dict[str, Any]:
+    return _service(request).frame()
+
+
+@router.get("/simulation/summary", tags=["simulation"])
+def summary(request: Request) -> dict[str, Any] | None:
+    """Run-level metrics so far, without the warm-up; null during the warm-up."""
+    return _service(request).summary()
+
+
+@router.get("/simulation/config", tags=["simulation"])
+def config(request: Request) -> SimulationConfig:
+    return _service(request).require_engine().config
+
+
+@router.post("/events", tags=["simulation"], status_code=202)
+def inject(request: Request, body: InjectRequest) -> dict[str, Any]:
+    _service(request).inject(body.event)
+    return _service(request).describe()
+
+
+@router.get("/events", tags=["simulation"])
+def events(request: Request, since: Annotated[int, Query(ge=0)] = 0) -> list[dict[str, Any]]:
+    return _service(request).events_since(since)
+
+
+# --- network ----------------------------------------------------------------------------------
+
+
+@router.get("/network/topology", tags=["network"])
+def topology(request: Request) -> dict[str, Any]:
+    engine = _service(request).require_engine()
+    topo, bs = engine.topology, engine.stations
+    return {
+        "run_id": _service(request).run_id,
+        "width_m": topo.width_m,
+        "height_m": topo.height_m,
+        "buildings": clean(topo.buildings),
+        "base_stations": [
+            {
+                "id": name,
+                "cell_type": "small" if small else "macro",
+                "x_m": float(x),
+                "y_m": float(y),
+                "min_tx_power_dbm": float(low),
+                "max_tx_power_dbm": float(high),
+            }
+            for name, small, (x, y), low, high in zip(
+                bs.ids,
+                bs.is_small,
+                bs.position,
+                bs.min_tx_power_dbm,
+                bs.max_tx_power_dbm,
+                strict=True,
+            )
+        ],
+        "device_types": engine.devices.class_names,
+    }
+
+
+@router.get("/network/coverage", tags=["network"])
+def coverage(
+    request: Request, columns: Annotated[int, Query(ge=10, le=100)] = 50
+) -> dict[str, Any]:
+    """Mean best-server and SINR map at the current load, without shadowing or fading."""
+    service = _service(request)
+    with service.lock:
+        return dict(clean(service.require_engine().coverage_map(columns)))
+
+
+@router.get("/network/metrics", tags=["network"])
+def metrics(request: Request, since: Annotated[int, Query(ge=0)] = 0) -> dict[str, Any]:
+    sequence, rows = _service(request).metrics_since(since)
+    return {"sequence": sequence, "rows": rows}
+
+
+@router.get("/network/base-stations", tags=["network"])
+def base_stations(request: Request) -> list[dict[str, Any]]:
+    sample = _service(request).latest
+    return records(sample.base_stations) if sample else []
+
+
+@router.get("/network/base-stations/{station_id}", tags=["network"])
+def base_station(request: Request, station_id: str) -> dict[str, Any]:
+    return _one(base_stations(request), "base_station_id", station_id)
+
+
+@router.post("/network/base-stations/{station_id}/action", tags=["network"])
+def act(request: Request, station_id: str, body: ActionRequest) -> dict[str, Any]:
+    def apply(engine: SimulationEngine) -> None:
+        if body.action == "sleep":
+            engine.sleep_station(station_id)
+        elif body.action == "wake":
+            engine.wake_station(station_id)
+        elif body.value is None:
+            raise ValueError("set_tx_power needs a value in dBm")
+        else:
+            engine.set_tx_power(station_id, body.value)
+
+    _service(request).act(apply)
+    return _service(request).describe()
+
+
+@router.get("/network/devices", tags=["network"])
+def devices(request: Request) -> list[dict[str, Any]]:
+    sample = _service(request).latest
+    return records(sample.devices) if sample else []
+
+
+@router.get("/network/devices/{device_id}", tags=["network"])
+def device(request: Request, device_id: str) -> dict[str, Any]:
+    return _one(devices(request), "device_id", device_id)
+
+
+def _one(rows: list[dict[str, Any]], key: str, value: str) -> dict[str, Any]:
+    for row in rows:
+        if row[key] == value:
+            return row
+    raise HTTPException(404, f"{value!r} not found")
+
+
+@router.get("/energy/metrics", tags=["energy"])
+def energy(request: Request) -> dict[str, Any]:
+    result = _service(request).summary()
+    keys = ("energy_kj", "mean_power_w", "energy_efficiency_kbit_per_j")
+    station = "energy_kj_per_base_station"
+    return {k: result[k] if result else None for k in (*keys, station)}
+
+
+# --- scenarios --------------------------------------------------------------------------------
+
+
+@router.get("/presets", tags=["scenarios"])
+def presets(request: Request) -> list[dict[str, Any]]:
+    return [
+        {"id": key, "name": c.name, "description": c.description, "config": c}
+        for key, c in _presets(request).items()
+    ]
+
+
+@router.get("/scenarios", tags=["scenarios"])
+def scenarios(request: Request) -> list[dict[str, Any]]:
+    with request.app.state.database.session() as session:
+        rows = session.scalars(select(ScenarioRow).order_by(ScenarioRow.name))
+        return [
+            {"id": r.id, "name": r.name, "config": r.config, "updated_at": r.updated_at}
+            for r in rows
+        ]
+
+
+@router.put("/scenarios", tags=["scenarios"])
+def save_scenario(request: Request, body: SimulationConfig) -> dict[str, Any]:
+    """Create the scenario, or replace the one with the same name."""
+    with request.app.state.database.session.begin() as session:
+        row = session.scalar(select(ScenarioRow).where(ScenarioRow.name == body.name))
+        if row is None:
+            row = ScenarioRow(name=body.name, config={})
+            session.add(row)
+        row.config = body.model_dump(mode="json")
+        session.flush()
+        return {"id": row.id, "name": row.name}
+
+
+@router.delete("/scenarios/{scenario_id}", tags=["scenarios"], status_code=204)
+def delete_scenario(request: Request, scenario_id: int) -> None:
+    with request.app.state.database.session.begin() as session:
+        row = session.get(ScenarioRow, scenario_id)
+        if row is None:
+            raise HTTPException(404, "scenario not found")
+        session.delete(row)
+
+
+@router.post("/scenarios/validate", tags=["scenarios"])
+def validate(body: SimulationConfig) -> SimulationConfig:
+    """Return the fully resolved configuration, or 422 with the problems."""
+    return body
+
+
+# --- stored runs ------------------------------------------------------------------------------
+
+
+@router.get("/runs", tags=["runs"])
+def runs(request: Request) -> list[dict[str, Any]]:
+    with request.app.state.database.session() as session:
+        rows = session.scalars(select(RunRow).order_by(RunRow.created_at.desc()))
+        keys = ("id", "name", "seed", "status", "created_at", "simulated_s")
+        more = ("config_sha256", "manual_actions", "summary")
+        return [{k: getattr(r, k) for k in (*keys, *more)} for r in rows]
+
+
+@router.get("/runs/{run_id}/telemetry", tags=["runs"])
+def run_telemetry(request: Request, run_id: str, source: str = "network") -> list[dict[str, Any]]:
+    with request.app.state.database.session() as session:
+        if session.get(RunRow, run_id) is None:
+            raise HTTPException(404, "run not found")
+        query = select(TelemetryRow.metrics).where(
+            TelemetryRow.run_id == run_id, TelemetryRow.source == source
+        )
+        return list(session.scalars(query.order_by(TelemetryRow.time_s)))
+
+
+def load_presets(folder: Any) -> dict[str, SimulationConfig]:
+    paths = [folder / "default.yaml", *sorted((folder / "scenarios").glob("*.yaml"))]
+    try:
+        return {p.stem: load_config(p) for p in paths}
+    except (ValueError, yaml.YAMLError) as error:
+        raise RuntimeError(f"cannot load the scenario presets: {error}") from error

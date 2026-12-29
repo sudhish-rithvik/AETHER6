@@ -60,7 +60,17 @@ def _parser() -> argparse.ArgumentParser:
 
     show = with_config("show-config", "validate a scenario and print it fully resolved")
     show.set_defaults(handler=_show)
+
+    serve = commands.add_parser("serve", help="start the local API and dashboard")
+    serve.set_defaults(handler=_serve)
     return parser
+
+
+def _serve(_: argparse.Namespace) -> int:
+    from .app.main import serve  # imported late: the simulator does not need the web stack
+
+    serve()
+    return 0
 
 
 def _load(args: argparse.Namespace) -> SimulationConfig:

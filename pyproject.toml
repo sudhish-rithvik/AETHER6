@@ -13,13 +13,16 @@ dependencies = [
     "numpy>=2.2,<3",
     "pydantic>=2.10,<3",
     "PyYAML>=6.0.2,<7",
+    "fastapi>=0.170,<1",
+    "uvicorn[standard]>=0.58,<1",
+    "sqlalchemy>=2.1,<3",
 ]
 
 [project.optional-dependencies]
 parquet = ["pyarrow>=19"]
 
 [dependency-groups]
-dev = [
+dev = ["httpx>=0.29", 
     "pytest>=9,<10",
     "ruff==0.17.8",
     "mypy==2.5.0",

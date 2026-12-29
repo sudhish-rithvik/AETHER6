@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -26,7 +27,7 @@ from .scheduler import estimate_latency, schedule
 from .telemetry import TelemetryCollector, TelemetrySample
 from .topology import Topology, build_topology, place_devices
 from .traffic import generate_arrivals, initialise_traffic, profile_factor
-from .units import BoolArray, FloatArray, IntArray, dbm_to_watt, watt_to_dbm
+from .units import BoolArray, FloatArray, IntArray, dbm_to_watt, linear_to_db, watt_to_dbm
 from .user_equipment import Devices, update_association
 
 SUBCARRIERS_PER_PRB = 12
@@ -139,7 +140,7 @@ class SimulationEngine:
             received_w,
             ue.serving,
             activity,
-            self._external_interference_w(),
+            self._external_interference_w(ue.position),
             self.noise_w,
             radio.interference_enabled,
         )
@@ -282,6 +283,41 @@ class SimulationEngine:
             twin.rng = _streams(np.random.SeedSequence([self.config.seed, self.tick, reseed]))
         return twin
 
+    def coverage_map(self, columns: int) -> dict[str, Any]:
+        """Best server and mean SINR on a grid, at the current load.
+
+        Leaves out shadowing and fading, which exist only along device paths. The map therefore
+        shows the average pattern, and single devices can differ from it by several dB.
+        """
+        topo, bs, radio = self.topology, self.stations, self.config.radio
+        cell = topo.width_m / columns
+        rows = max(round(topo.height_m / cell), 1)
+        x = (np.arange(columns) + 0.5) * cell
+        y = (np.arange(rows) + 0.5) * topo.height_m / rows
+        points = np.column_stack([np.tile(x, rows), np.repeat(y, columns)])
+        silent = np.zeros((len(points), len(bs)))
+        received = self._received_power_w(points, silent)
+        subcarriers = SUBCARRIERS_PER_PRB * radio.num_prb
+        covered = received.max(axis=1) >= dbm_to_watt(self.config.association.min_rsrp_dbm) * (
+            subcarriers
+        )
+        server = np.where(covered, received.argmax(axis=1), -1)
+        activity = np.where(bs.active, np.maximum(bs.activity, radio.control_overhead_activity), 0)
+        sinr = sinr_linear(
+            received,
+            server,
+            activity,
+            self._external_interference_w(points),
+            self.noise_w,
+            radio.interference_enabled,
+        )
+        return {
+            "columns": columns,
+            "rows": rows,
+            "server": server,
+            "sinr_db": np.where(covered, linear_to_db(sinr), np.nan),
+        }
+
     # --- helpers --------------------------------------------------------------------------
 
     def _index(self, bs_id: str) -> int:
@@ -305,11 +341,13 @@ class SimulationEngine:
 
     def _mean_received_power_w(self) -> FloatArray:
         """Received power (devices, sites) before fast fading; 0 for silent stations."""
-        bs, ue, radio = self.stations, self.devices, self.config.radio
-        topo = self.topology
-        distance = distance_3d(ue.position, bs.position, bs.height_m - self.config.devices.height_m)
-        los = line_of_sight(ue.position, bs.position, topo.buildings, topo.rooftop)
-        loss = self.propagation.path_loss_db(distance, los, self.shadowing)
+        return self._received_power_w(self.devices.position, self.shadowing)
+
+    def _received_power_w(self, points: FloatArray, shadowing: FloatArray) -> FloatArray:
+        bs, radio, topo = self.stations, self.config.radio, self.topology
+        distance = distance_3d(points, bs.position, bs.height_m - self.config.devices.height_m)
+        los = line_of_sight(points, bs.position, topo.buildings, topo.rooftop)
+        loss = self.propagation.path_loss_db(distance, los, shadowing)
         gains = bs.antenna_gain_dbi + radio.array_gain_db + radio.ue_antenna_gain_dbi
         rx_dbm = bs.effective_tx_power_dbm(self.config.health) + gains - loss
         return np.where(bs.active, dbm_to_watt(rx_dbm), 0.0)
@@ -321,16 +359,16 @@ class SimulationEngine:
         k = radio.fading_diversity_order
         return self.rng["fading"].gamma(k, 1 / k, size=self.shadowing.shape)
 
-    def _external_interference_w(self) -> FloatArray:
-        total = np.zeros(len(self.devices))
+    def _external_interference_w(self, points: FloatArray) -> FloatArray:
+        total = np.zeros(len(points))
         cls = self.config.topology.small
         for source in self.injector.interferers():
             site = np.array([[source.position.x_m, source.position.y_m]])
             topo = self.topology
             open_air = np.zeros((1, len(topo.buildings)), dtype=bool)
-            los = line_of_sight(self.devices.position, site, topo.buildings, open_air)
+            los = line_of_sight(points, site, topo.buildings, open_air)
             height = np.array([source.height_m - self.config.devices.height_m])
-            distance = distance_3d(self.devices.position, site, height)
+            distance = distance_3d(points, site, height)
             model = PropagationModel(self.config.radio, [cls])
             loss = model.path_loss_db(distance, los, np.zeros_like(distance))
             gain = self.config.radio.ue_antenna_gain_dbi

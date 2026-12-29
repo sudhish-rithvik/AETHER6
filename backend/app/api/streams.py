@@ -1,0 +1,90 @@
+"""WebSocket streams.
+
+Each connection polls the service at the refresh rate and sends only what is new. A slow client
+therefore skips frames and never holds up the simulation.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from typing import Any
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from ..service import SimulationService
+
+router = APIRouter()
+Poll = Callable[[], Any | None]
+
+
+async def _stream(socket: WebSocket, poll: Poll) -> None:
+    await socket.accept()
+    interval = 1 / socket.app.state.settings.refresh_hz
+
+    async def send() -> None:
+        while True:
+            message = await asyncio.to_thread(poll)
+            if message is not None:
+                await socket.send_json(message)
+            await asyncio.sleep(interval)
+
+    sender = asyncio.create_task(send())
+    try:
+        while True:  # notices when the client leaves, even if there is nothing to send
+            await socket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        sender.cancel()
+        await asyncio.gather(sender, return_exceptions=True)
+
+
+@router.websocket("/ws/network")
+async def network(socket: WebSocket) -> None:
+    """Simulation status, stations and devices, whenever something changed."""
+    service: SimulationService = socket.app.state.service
+    last: list[Any] = [None]
+
+    def poll() -> Any | None:
+        state = service.describe()
+        if state == last[0]:
+            return None
+        frame = service.frame()
+        last[0] = frame["simulation"]
+        return frame
+
+    await _stream(socket, poll)
+
+
+@router.websocket("/ws/telemetry")
+async def telemetry(socket: WebSocket) -> None:
+    """Every network-level sample, without gaps, in batches."""
+    service: SimulationService = socket.app.state.service
+    seen: dict[str, Any] = {"run_id": "", "sequence": 0}
+
+    def poll() -> Any | None:
+        with service.lock:
+            if service.run_id != seen["run_id"]:
+                seen.update(run_id=service.run_id, sequence=0)
+            sequence, rows = service.metrics_since(seen["sequence"])
+            seen["sequence"] = sequence
+            return {"run_id": service.run_id, "rows": rows} if rows else None
+
+    await _stream(socket, poll)
+
+
+@router.websocket("/ws/events")
+async def events(socket: WebSocket) -> None:
+    service: SimulationService = socket.app.state.service
+    seen: dict[str, Any] = {"run_id": "", "count": 0}
+
+    def poll() -> Any | None:
+        with service.lock:
+            if service.run_id != seen["run_id"]:
+                seen.update(run_id=service.run_id, count=0)
+            new = service.events_since(seen["count"])
+            seen["count"] = seen["count"] + len(new)
+            return {"run_id": service.run_id, "events": new} if new else None
+
+    await _stream(socket, poll)
