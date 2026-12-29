@@ -1,0 +1,9 @@
+name: sparse_outage
+description: Widely spaced sites in a street grid lose the central one, which leaves a coverage hole
+topology:
+  area_width_m: 2800
+  area_height_m: 2800
+  inter_site_distance_m: 1000
+  buildings: {layout: manhattan, count: 8}
+events:
+  - {type: bs_failure, target: BS-001, time_s: 150, duration_s: 300}

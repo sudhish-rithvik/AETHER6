@@ -73,9 +73,23 @@ test("build a scenario, run it, fail a station and see the effect", async ({ pag
   await shoot(page, "logs-light");
 });
 
+test("the reactive controller repairs a cut backhaul and explains why", async ({ page }) => {
+  await page.goto("/#/scenarios");
+  await page.getByRole("button", { name: /^backhaul failure/ }).click();
+  await page.getByLabel("Controller").selectOption({ label: "Reactive self-healing" });
+  await page.getByRole("button", { name: "Run scenario" }).click();
+  await page.getByLabel("Speed").selectOption("0");
+  await open(page, "Self-healing");
+  const actions = page.getByRole("region", { name: "Controller actions" });
+  await expect(actions).toContainText("Return to its own backhaul", { timeout: 20_000 });
+  await expect(actions).toContainText("carry traffic over a neighbour");
+  await expect(page.getByRole("region", { name: "Incidents" })).toContainText("Backhaul fault");
+  await shoot(page, "healing");
+});
+
 test("an invalid scenario is explained and does not replace the simulation", async ({ page }) => {
   await page.goto("/#/scenarios");
-  await page.getByLabel("Duration (s)", { exact: true }).fill("-5");
+  await page.getByRole("region", { name: "General" }).getByLabel("Duration (s)").fill("-5");
   await page.getByRole("button", { name: "Run scenario" }).click();
   await expect(page.getByRole("alert")).toContainText("duration_s");
   problems = problems.filter((p) => !p.includes("422")); // Chrome logs the expected refusal
@@ -95,7 +109,7 @@ test("scenario files are checked on import", async ({ page }) => {
 
 test("the layout fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/", "/#/network", "/#/energy", "/#/scenarios", "/#/logs"]) {
+  for (const path of ["/", "/#/network", "/#/healing", "/#/energy", "/#/scenarios", "/#/logs"]) {
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();
     const overflow = await page.evaluate(

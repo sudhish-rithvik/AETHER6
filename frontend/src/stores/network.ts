@@ -1,6 +1,16 @@
 import { create } from "zustand";
 import { api } from "../services/api";
-import type { Devices, Frame, LogEntry, NetworkRow, SimulationState, Station, Topology } from "../types/api";
+import type {
+  ControllerAction,
+  Devices,
+  Frame,
+  Incident,
+  LogEntry,
+  NetworkRow,
+  SimulationState,
+  Station,
+  Topology,
+} from "../types/api";
 
 const MAX_ROWS = 3600;
 const RETRY_MS = 1500;
@@ -15,10 +25,14 @@ interface NetworkStore {
   rows: NetworkRow[];
   eventsRun: string;
   events: LogEntry[];
+  healingRun: string;
+  incidents: Incident[];
+  actions: ControllerAction[];
   notice: string | null;
   applyFrame: (frame: Frame) => void;
   applyRows: (runId: string, rows: NetworkRow[]) => void;
   applyEvents: (runId: string, events: LogEntry[]) => void;
+  applyHealing: (runId: string, incidents: Incident[], actions: ControllerAction[]) => void;
   notify: (message: string | null) => void;
 }
 
@@ -32,6 +46,9 @@ export const useNetwork = create<NetworkStore>()((set) => ({
   rows: [],
   eventsRun: "",
   events: [],
+  healingRun: "",
+  incidents: [],
+  actions: [],
   notice: null,
   applyFrame: (frame) =>
     set((state) => {
@@ -45,6 +62,9 @@ export const useNetwork = create<NetworkStore>()((set) => ({
         rowsRun: runId,
         events: state.eventsRun === runId ? state.events : [],
         eventsRun: runId,
+        incidents: state.healingRun === runId ? state.incidents : [],
+        actions: state.healingRun === runId ? state.actions : [],
+        healingRun: runId,
       };
     }),
   applyRows: (runId, rows) =>
@@ -56,6 +76,12 @@ export const useNetwork = create<NetworkStore>()((set) => ({
     set((state) => ({
       eventsRun: runId,
       events: [...(state.eventsRun === runId ? state.events : []), ...events],
+    })),
+  applyHealing: (runId, incidents, actions) =>
+    set((state) => ({
+      healingRun: runId,
+      incidents,
+      actions: [...(state.healingRun === runId ? state.actions : []), ...actions],
     })),
   notify: (notice) => set({ notice }),
 }));
@@ -119,6 +145,12 @@ export function connect(): () => void {
     () => useNetwork.setState({ events: [] }),
     (m: { run_id: string; events: LogEntry[] }) =>
       useNetwork.getState().applyEvents(m.run_id, m.events),
+  );
+  open(
+    "/ws/healing",
+    () => useNetwork.setState({ incidents: [], actions: [] }),
+    (m: { run_id: string; incidents: Incident[]; actions: ControllerAction[] }) =>
+      useNetwork.getState().applyHealing(m.run_id, m.incidents, m.actions),
   );
   return () => {
     closed = true;

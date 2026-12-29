@@ -7,6 +7,7 @@ import importlib
 import json
 import platform
 import subprocess
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -60,12 +61,19 @@ class RunRecorder:
                 self._sinks[name].write(self.path, merged)
                 tables.clear()
 
-    def close(self) -> dict[str, Any]:
+    def close(
+        self, controller: str = "none", incidents: Sequence[Any] = (), actions: Sequence[Any] = ()
+    ) -> dict[str, Any]:
+        """`incidents` and `actions` are the dataclass records of the control loop."""
         self._flush()
         for sink in self._sinks.values():
             sink.close()
         with (self.path / "events.jsonl").open("w", encoding="utf-8") as f:
             f.writelines(json.dumps(asdict(entry)) + "\n" for entry in self.engine.log)
+        if controller != "none":
+            for name, entries in (("incidents", incidents), ("actions", actions)):
+                text = "".join(json.dumps(asdict(entry)) + "\n" for entry in entries)
+                (self.path / f"{name}.jsonl").write_text(text, encoding="utf-8")
         report = {
             "run_id": self.run_id,
             "data_kind": "simulated",
@@ -78,6 +86,7 @@ class RunRecorder:
             "numpy": np.__version__,
             "platform": platform.platform(),
             "seed": self.engine.config.seed,
+            "controller": controller,
             "config_sha256": self.engine.config.digest(),
             "trajectory_sha256": self.engine.metrics.trajectory_sha256(),
             "metrics": self.engine.metrics.summary(),

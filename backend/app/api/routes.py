@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
+from backend.controllers.base import CONTROLLERS
 from backend.simulation.config import AnyEvent, SimulationConfig, load_config
 from backend.simulation.engine import SimulationEngine
 
@@ -28,6 +29,7 @@ class CreateRequest(Body):
     preset: str | None = None
     config: SimulationConfig | None = None
     seed: int | None = Field(None, ge=0)
+    controller: Literal["none", "reactive"] = "none"
 
 
 class SpeedRequest(Body):
@@ -68,7 +70,7 @@ def create(request: Request, body: CreateRequest) -> dict[str, Any]:
     assert config is not None
     if body.seed is not None:
         config = config.model_copy(update={"seed": body.seed})
-    _service(request).create(config)
+    _service(request).create(config, body.controller)
     return _service(request).describe()
 
 
@@ -117,6 +119,23 @@ def inject(request: Request, body: InjectRequest) -> dict[str, Any]:
 @router.get("/events", tags=["simulation"])
 def events(request: Request, since: Annotated[int, Query(ge=0)] = 0) -> list[dict[str, Any]]:
     return _service(request).events_since(since)
+
+
+@router.get("/controllers", tags=["self-healing"])
+def controllers() -> list[str]:
+    return list(CONTROLLERS)
+
+
+@router.get("/incidents", tags=["self-healing"])
+def incidents(request: Request) -> list[dict[str, Any]]:
+    """What the controller noticed in the current run. Empty without a controller."""
+    return _service(request).incidents()
+
+
+@router.get("/actions", tags=["self-healing"])
+def actions(request: Request, since: Annotated[int, Query(ge=0)] = 0) -> list[dict[str, Any]]:
+    """What the controller did in the current run, with its reasons."""
+    return _service(request).actions_since(since)
 
 
 # --- network ----------------------------------------------------------------------------------
@@ -278,7 +297,7 @@ def validate(body: SimulationConfig) -> SimulationConfig:
 def runs(request: Request) -> list[dict[str, Any]]:
     with request.app.state.database.session() as session:
         rows = session.scalars(select(RunRow).order_by(RunRow.created_at.desc()))
-        keys = ("id", "name", "seed", "status", "created_at", "simulated_s")
+        keys = ("id", "name", "seed", "controller", "status", "created_at", "simulated_s")
         more = ("config_sha256", "manual_actions", "summary")
         return [{k: getattr(r, k) for k in (*keys, *more)} for r in rows]
 

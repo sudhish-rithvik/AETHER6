@@ -58,7 +58,8 @@ def test_invariants_hold_in_every_scenario(path: Any) -> None:
         assert (per_site <= tick.available_prb * prb_rate_cap * tick.dt * (1 + 1e-9)).all()
         assert (per_site <= bs.available_backhaul_bps() * tick.dt * (1 + 1e-9)).all()
         assert np.isfinite(tick.power_w).all()
-        assert ((ue.position >= 0) & (ue.position <= 1000)).all()
+        area = [engine.topology.width_m, engine.topology.height_m]
+        assert ((ue.position >= 0) & (ue.position <= area)).all()
     assert arrived == pytest.approx(served + lost + ue.queue_bits.sum(), rel=1e-9)
 
 

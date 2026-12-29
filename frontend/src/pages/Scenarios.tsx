@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button, Field, inputClass, PageTitle, Panel } from "../components/ui";
 import { api } from "../services/api";
-import { EVENT_NAMES } from "../services/format";
-import { attempt } from "../stores/network";
+import { CONTROLLER_NAMES, EVENT_NAMES } from "../services/format";
+import { attempt, useNetwork } from "../stores/network";
 import type { Config, Preset, SavedScenario, SimulationEvent } from "../types/api";
 
 const PROFILES = ["3.5GHz", "28GHz", "140GHz-exploratory"];
@@ -73,15 +73,25 @@ export default function Scenarios() {
   const [saved, setSaved] = useState<SavedScenario[]>([]);
   const [config, setConfig] = useState<Config | null>(null);
   const [message, setMessage] = useState("");
+  const [controllers, setControllers] = useState<string[]>([]);
+  const current = useNetwork((s) => s.simulation?.controller);
+  const [picked, setPicked] = useState<string | null>(null);
+  const controller = picked ?? current ?? "none";
   const file = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
   const refresh = async () => setSaved(await api.scenarios());
   useEffect(() => {
     void attempt(async () => {
-      const [list, current] = await Promise.all([api.presets(), api.config(), refresh()]);
+      const [list, loaded, names] = await Promise.all([
+        api.presets(),
+        api.config(),
+        api.controllers(),
+        refresh(),
+      ]);
       setPresets(list);
-      setConfig(current);
+      setConfig(loaded);
+      setControllers(names);
     });
   }, []);
 
@@ -97,7 +107,7 @@ export default function Scenarios() {
 
   const run = async () => {
     const started = await attempt(async () => {
-      await api.create(config);
+      await api.create(config, controller);
       await api.control("start");
     });
     if (started) await navigate("/");
@@ -193,6 +203,18 @@ export default function Scenarios() {
             <Button primary onClick={run}>
               Run scenario
             </Button>
+            <select
+              aria-label="Controller"
+              className="rounded border border-line bg-page px-2 py-1.5"
+              value={controller}
+              onChange={(e) => setPicked(e.target.value)}
+            >
+              {controllers.map((c) => (
+                <option key={c} value={c}>
+                  {CONTROLLER_NAMES[c] ?? c}
+                </option>
+              ))}
+            </select>
             <Button onClick={save}>Save</Button>
             <Button onClick={exportFile}>Export</Button>
             <Button onClick={() => file.current?.click()}>Import</Button>

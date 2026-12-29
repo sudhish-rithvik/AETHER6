@@ -18,7 +18,9 @@ comparisons under identical conditions are the intended use; absolute values are
 - Latency is an analytical estimate, not a per-packet measurement, and stays nearly flat until a
   cell approaches saturation.
 - Handover has no failure model, and no admission control limits the devices per cell.
-- Each site has one backhaul link to the core. Rerouting is planned for Phase 3.
+- Each site has one backhaul link to the core. A controller can
+  relay it over one neighbour with a fixed reservation; the radio resources of that relay link are
+  not modelled.
 - **Overload does not cause failures.** Scenario 7 schedules several failures; real cascades need the
   dependency model planned for Phase 6.
 

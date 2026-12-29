@@ -5,6 +5,7 @@ import Overview from "./pages/Overview";
 import { connect, useNetwork } from "./stores/network";
 
 const LiveNetwork = lazy(() => import("./pages/LiveNetwork"));
+const Healing = lazy(() => import("./pages/Healing"));
 const Energy = lazy(() => import("./pages/Energy"));
 const Scenarios = lazy(() => import("./pages/Scenarios"));
 const Logs = lazy(() => import("./pages/Logs"));
@@ -13,6 +14,7 @@ const Logs = lazy(() => import("./pages/Logs"));
 const PAGES = [
   ["/", "Overview", Overview],
   ["/network", "Live network", LiveNetwork],
+  ["/healing", "Self-healing", Healing],
   ["/energy", "Energy", Energy],
   ["/scenarios", "Scenarios", Scenarios],
   ["/logs", "Logs and runs", Logs],

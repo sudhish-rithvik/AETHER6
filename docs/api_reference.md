@@ -7,7 +7,8 @@ does not show.
 ## Behaviour
 
 - There is one simulation. `POST /api/simulation/create` replaces it, with either
-  `{"preset": "01_base_station_failure"}` or `{"config": {...}}`, and an optional `seed`.
+  `{"preset": "01_base_station_failure"}` or `{"config": {...}}`, an optional `seed`
+  and an optional `controller` (`none` or `reactive`).
 - `POST /api/simulation/{start|pause|resume|stop|reset}`. `reset` starts the same scenario over.
 - `PUT /api/simulation/speed` with `{"speed": 10}` runs ten times faster than real time; `0` means
   as fast as possible.
@@ -23,6 +24,7 @@ does not show.
 | `/ws/network` | `{simulation, base_stations, devices}`: the current state. `devices` holds one array per attribute |
 | `/ws/telemetry` | `{run_id, rows}`: network rows since the last message; a new connection receives the whole run first |
 | `/ws/events` | `{run_id, events}`: log entries, sent in the same way |
+| `/ws/healing` | `{run_id, incidents, actions}`: all incidents whenever one changes, and new actions |
 
 A changed `run_id` means that a new run has replaced the old one.
 

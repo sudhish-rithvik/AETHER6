@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { EventList } from "../components/EventList";
 import { PageTitle, Panel, Tile } from "../components/ui";
-import { activeEvents, number, percent } from "../services/format";
+import { activeEvents, clock, INCIDENT_NAMES, number, percent } from "../services/format";
 import { useNetwork } from "../stores/network";
 import { NetworkMap } from "../visualization/NetworkMap";
 import { TimeSeries } from "../visualization/TimeSeries";
@@ -9,6 +9,9 @@ import { TimeSeries } from "../visualization/TimeSeries";
 export default function Overview() {
   const row = useNetwork((s) => s.rows.at(-1));
   const events = useNetwork((s) => s.events);
+  const incidents = useNetwork((s) => s.incidents);
+  const controlled = useNetwork((s) => s.simulation?.controller !== "none");
+  const openIncidents = incidents.filter((i) => i.closed_s === null);
   const total = useNetwork((s) => s.topology?.base_stations.length);
   const deviceCount = useNetwork((s) => s.devices?.device_id.length);
   const idle = [
@@ -102,6 +105,30 @@ export default function Overview() {
               layers={{ signal: false, borders: false, links: false, devices: true }}
             />
           </Panel>
+          {controlled && (
+            <Panel
+              title="Open incidents"
+              aside={
+                <Link to="/healing" className="text-accent hover:underline">
+                  Details
+                </Link>
+              }
+            >
+              {openIncidents.length === 0 ? (
+                <p className="text-muted">The controller sees no problem.</p>
+              ) : (
+                <ul>
+                  {openIncidents.map((i) => (
+                    <li key={i.id} className="flex gap-3 py-1">
+                      <span className="num w-12 text-muted">{clock(i.opened_s)}</span>
+                      <span className="flex-1">{INCIDENT_NAMES[i.kind] ?? i.kind}</span>
+                      <span className="text-muted">{i.station}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
           <Panel title="Active events">
             <EventList events={activeEvents(events)} empty="Nothing out of the ordinary." />
           </Panel>

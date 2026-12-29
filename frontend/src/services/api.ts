@@ -47,7 +47,9 @@ export const api = {
   control: (command: "start" | "pause" | "resume" | "stop" | "reset") =>
     call("POST", `/simulation/${command}`),
   setSpeed: (speed: number) => call("PUT", "/simulation/speed", { speed }),
-  create: (config: Config) => call("POST", "/simulation/create", { config }),
+  create: (config: Config, controller: string) =>
+    call("POST", "/simulation/create", { config, controller }),
+  controllers: () => call<string[]>("GET", "/controllers"),
   config: () => call<Config>("GET", "/simulation/config"),
   inject: (event: SimulationEvent) => call("POST", "/events", { event }),
   topology: () => call<Topology>("GET", "/network/topology"),

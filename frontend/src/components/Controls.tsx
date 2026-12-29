@@ -1,5 +1,5 @@
 import { api } from "../services/api";
-import { clock } from "../services/format";
+import { clock, CONTROLLER_NAMES } from "../services/format";
 import { attempt, useNetwork } from "../stores/network";
 import { useTheme } from "../stores/theme";
 import type { Status } from "../types/api";
@@ -29,6 +29,9 @@ export function Controls() {
         <div className="font-medium">{simulation?.name ?? "Aether6"}</div>
         <div className="num text-xs text-muted">
           {connected ? STATUS[status] : "Disconnected, retrying"} · seed {simulation?.seed ?? "–"}
+          {simulation &&
+            simulation.controller !== "none" &&
+            ` · ${CONTROLLER_NAMES[simulation.controller] ?? simulation.controller}`}
           {simulation && simulation.manual_actions > 0 && " · steered by hand"}
         </div>
       </div>

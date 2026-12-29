@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { EventList } from "../components/EventList";
 import { PageTitle, Panel } from "../components/ui";
 import { api } from "../services/api";
-import { clock, number, percent } from "../services/format";
+import { clock, CONTROLLER_NAMES, number, percent } from "../services/format";
 import { attempt, useNetwork } from "../stores/network";
 import type { StoredRun } from "../types/api";
 
@@ -26,7 +26,7 @@ export default function Logs() {
             <table className="num w-full text-right">
               <thead className="text-xs text-muted">
                 <tr>
-                  {["Scenario", "Seed", "Status", "Simulated", "Availability", "Quality met", "Throughput", "Loss", "Power"].map(
+                  {["Scenario", "Controller", "Seed", "Status", "Simulated", "Availability", "Quality met", "Throughput", "Loss", "Power"].map(
                     (h, i) => (
                       <th key={h} className={`py-1 pr-3 font-normal ${i === 0 ? "text-left" : ""}`}>
                         {h}
@@ -49,6 +49,9 @@ export default function Logs() {
                           (steered by hand)
                         </span>
                       )}
+                    </td>
+                    <td className="pr-3 whitespace-nowrap">
+                      {CONTROLLER_NAMES[r.controller] ?? r.controller}
                     </td>
                     <td className="pr-3">{r.seed}</td>
                     <td className="pr-3">{r.status}</td>

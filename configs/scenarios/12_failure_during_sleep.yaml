@@ -1,0 +1,8 @@
+name: failure_during_sleep
+description: Two sites sleep to save energy when a third one fails and demand doubles (none of the numbered spec scenarios)
+traffic: {scale: 1.5}
+events:
+  - {type: bs_sleep, target: BS-002, time_s: 60}
+  - {type: bs_sleep, target: BS-004, time_s: 60}
+  - {type: bs_failure, target: BS-003, time_s: 200, duration_s: 300}
+  - {type: traffic_scale, factor: 2, time_s: 200, duration_s: 300}

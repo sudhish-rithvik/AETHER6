@@ -179,7 +179,7 @@ class SimulationEngine:
             available_prb,
             result,
             backhaul_bps,
-            bs.backhaul_delay_s,
+            bs.total_backhaul_delay_s(),
             self.config.scheduler.processing_delay_ms / 1e3,
             self.config.scheduler.max_latency_ms / 1e3,
             dt,
@@ -263,6 +263,21 @@ class SimulationEngine:
             raise ValueError("cell offset must be within [-24, 24] dB")
         self.stations.cell_offset_db[self._index(bs_id)] = offset_db
         self._note("cell_offset_set", bs_id, f"{offset_db:g} dB")
+
+    def relay_backhaul(self, bs_id: str, via_id: str | None) -> None:
+        """Carry a station's traffic over a neighbour's backhaul; None returns to its own link."""
+        index = self._index(bs_id)
+        via = -1 if via_id is None else self._index(via_id)
+        relays = self.stations.relay_via
+        if via >= 0:
+            if via == index:
+                raise ValueError(f"{bs_id} cannot relay through itself")
+            if self.stations.relay_capacity_bps[index] <= 0:
+                raise ValueError(f"{bs_id} has no relay link")
+            if relays[via] >= 0 or (relays == index).any():
+                raise ValueError("a relay chain may have only one hop")
+        relays[index] = via
+        self._note("backhaul_relayed", bs_id, via_id or "own link")
 
     def clone(self, reseed: int | None = None, forget_future: bool = False) -> SimulationEngine:
         """Independent copy of the current state, with empty history and metrics.

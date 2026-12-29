@@ -30,6 +30,7 @@ class BaseStations:
     cell_offset_db: FloatArray  # handover bias
     health: FloatArray  # ground truth in [0, 1]; telemetry only exposes a noisy reading
     backhaul_factor: FloatArray
+    relay_via: IntArray  # neighbour that carries this station's backhaul traffic, or -1
     activity: FloatArray  # radiated fraction of transmit power during the last tick
     # Static parameters
     antenna_gain_dbi: FloatArray
@@ -38,6 +39,7 @@ class BaseStations:
     height_m: FloatArray
     backhaul_capacity_bps: FloatArray
     backhaul_delay_s: FloatArray
+    relay_capacity_bps: FloatArray
     wake_delay_s: FloatArray
 
     @classmethod
@@ -64,6 +66,7 @@ class BaseStations:
             cell_offset_db=np.zeros(n),
             health=np.ones(n),
             backhaul_factor=np.ones(n),
+            relay_via=np.full(n, -1, dtype=np.int64),
             activity=np.zeros(n),
             antenna_gain_dbi=values("antenna_gain_dbi"),
             min_tx_power_dbm=values("min_tx_power_dbm"),
@@ -71,6 +74,7 @@ class BaseStations:
             height_m=values("height_m"),
             backhaul_capacity_bps=values("backhaul_capacity_mbps") * 1e6,
             backhaul_delay_s=values("backhaul_delay_ms") / 1e3,
+            relay_capacity_bps=values("relay_capacity_mbps") * 1e6,
             wake_delay_s=values("wake_delay_s"),
         )
 
@@ -88,5 +92,25 @@ class BaseStations:
         loss = health.max_resource_loss * (1 - self.health)
         return np.where(self.active, num_prb * self.resource_fraction * (1 - loss), 0.0)
 
-    def available_backhaul_bps(self) -> FloatArray:
+    def own_backhaul_bps(self) -> FloatArray:
         return self.backhaul_capacity_bps * self.backhaul_factor
+
+    def available_backhaul_bps(self) -> FloatArray:
+        """Usable capacity to the core, after relaying.
+
+        A relayed station gets a fixed reservation of at most half of what its neighbour has left,
+        and the neighbour loses exactly that much, so capacity is never counted twice.
+        """
+        capacity = self.own_backhaul_bps()
+        for site in np.flatnonzero(self.relay_via >= 0):
+            via = self.relay_via[site]
+            usable = self.active[via] and self.relay_via[via] < 0
+            share = min(self.relay_capacity_bps[site], 0.5 * capacity[via]) if usable else 0.0
+            capacity[site] = share
+            capacity[via] -= share
+        return capacity
+
+    def total_backhaul_delay_s(self) -> FloatArray:
+        relayed = self.relay_via >= 0
+        extra = np.where(relayed, self.backhaul_delay_s[np.maximum(self.relay_via, 0)], 0.0)
+        return self.backhaul_delay_s + extra

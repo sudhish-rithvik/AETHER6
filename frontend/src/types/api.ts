@@ -9,6 +9,7 @@ export interface SimulationState {
   time_s: number;
   duration_s: number;
   speed: number;
+  controller: string;
   manual_actions: number;
 }
 
@@ -33,6 +34,9 @@ export interface Station {
   sinr_p50_db: number | null;
   power_w: number;
   backhaul_utilisation: number;
+  backhaul_capacity_mbps: number;
+  backhaul_relay: string;
+  cell_offset_db: number;
   health_reading: number | null;
   temperature_c: number | null;
 }
@@ -79,6 +83,25 @@ export interface LogEntry {
   type: string;
   target: string;
   detail: string;
+}
+
+export interface Incident {
+  id: number;
+  kind: string;
+  station: string;
+  opened_s: number;
+  closed_s: number | null;
+  evidence: string;
+}
+
+export interface ControllerAction {
+  time_s: number;
+  kind: string;
+  station: string;
+  value: number | string | null;
+  reason: string;
+  incident: number | null;
+  outcome: string;
 }
 
 export interface TopologyStation {
@@ -155,6 +178,7 @@ export interface StoredRun {
   id: string;
   name: string;
   seed: number;
+  controller: string;
   status: Status;
   created_at: string;
   simulated_s: number;

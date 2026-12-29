@@ -12,15 +12,18 @@ from typing import Any, Literal
 
 import numpy as np
 
+from backend.controllers.base import ControlLoop, make_controller
 from backend.simulation.config import AnyEvent, SimulationConfig
 from backend.simulation.engine import SimulationEngine
 from backend.simulation.telemetry import Table, TelemetrySample
 
 from .database import (
+    ActionRow,
     BaseStationRow,
     Database,
     DeviceRow,
     EventRow,
+    IncidentRow,
     RunRow,
     TelemetryRow,
 )
@@ -61,7 +64,8 @@ class SimulationService:
         self.max_links = max_links
         self.lock = threading.RLock()
         self.wake = threading.Condition(self.lock)
-        self.engine: SimulationEngine | None = None
+        self.loop: ControlLoop | None = None
+        self.controller = "none"
         self.config: SimulationConfig | None = None
         self.run_id = ""
         self.status: Status = "idle"
@@ -72,24 +76,29 @@ class SimulationService:
         self.history: deque[tuple[int, dict[str, Any]]] = deque(maxlen=HISTORY)
         self.manual_actions = 0
         self._pending: list[TelemetrySample] = []
-        self._saved_events = 0
+        self._saved_events = self._saved_actions = 0
         self._thread: threading.Thread | None = None
+
+    @property
+    def engine(self) -> SimulationEngine | None:
+        return self.loop.engine if self.loop else None
 
     # --- lifecycle ------------------------------------------------------------------------
 
-    def create(self, config: SimulationConfig) -> None:
+    def create(self, config: SimulationConfig, controller: str = "none") -> None:
         devices = sum(c.count for c in config.devices.classes.values())
         if devices * len(config.base_station_ids) > self.max_links:
             raise ValueError(f"devices x base stations must not exceed {self.max_links}")
-        engine = SimulationEngine(config)  # may reject the layout; keep the old run in that case
+        # Either may refuse its input; keep the old run in that case
+        loop = ControlLoop(SimulationEngine(config), make_controller(controller, config))
         self._halt("stopped")
         with self.lock:
-            self.engine, self.config = engine, config
+            self.loop, self.config, self.controller = loop, config, controller
             self.run_id = uuid.uuid4().hex[:12]
             self.status, self.error = "ready", None
             self.latest, self.samples, self.manual_actions = None, 0, 0
             self.history.clear()
-            self._pending, self._saved_events = [], 0
+            self._pending, self._saved_events, self._saved_actions = [], 0, 0
             self._save_run()
         self.database.prune_runs(self.kept_runs)
 
@@ -118,7 +127,7 @@ class SimulationService:
     def reset(self) -> None:
         if self.config is None:
             raise Conflict("no simulation has been created")
-        self.create(self.config)
+        self.create(self.config, self.controller)
 
     def set_speed(self, speed: float) -> None:
         with self.wake:
@@ -176,6 +185,7 @@ class SimulationService:
                 "time_s": self.engine.time_s if self.engine else 0.0,
                 "duration_s": self.config.duration_s if self.config else 0.0,
                 "speed": self.speed,
+                "controller": self.controller,
                 "manual_actions": self.manual_actions,
                 "data_kind": "simulated",
             }
@@ -201,6 +211,14 @@ class SimulationService:
         with self.lock:
             return [asdict(e) for e in self.engine.log[index:]] if self.engine else []
 
+    def incidents(self) -> list[dict[str, Any]]:
+        with self.lock:
+            return [asdict(i) for i in self.loop.incidents] if self.loop else []
+
+    def actions_since(self, index: int) -> list[dict[str, Any]]:
+        with self.lock:
+            return [asdict(a) for a in self.loop.actions[index:]] if self.loop else []
+
     def require_engine(self) -> SimulationEngine:
         if self.engine is None:
             raise Conflict("no simulation has been created")
@@ -223,8 +241,9 @@ class SimulationService:
                 raise
 
     def _advance(self) -> None:
-        assert self.engine is not None
-        engine, dt = self.engine, self.engine.config.time_step_s
+        assert self.loop is not None
+        loop, engine = self.loop, self.loop.engine
+        dt = engine.config.time_step_s
         due = time.perf_counter()
         while True:
             with self.wake:
@@ -239,7 +258,7 @@ class SimulationService:
                     self.wake.wait(delay)  # wakes early when the speed or state changes
                     due = min(due, time.perf_counter() + (dt / self.speed if self.speed else 0))
                     continue
-                sample = engine.step()
+                sample = loop.step()
                 if sample is not None:
                     self.samples += 1
                     self.latest = sample
@@ -268,6 +287,7 @@ class SimulationService:
                     id=self.run_id,
                     name=self.config.name,
                     seed=self.config.seed,
+                    controller=self.controller,
                     status=self.status,
                     config=self.config.model_dump(mode="json"),
                     config_sha256=self.config.digest(),
@@ -290,7 +310,7 @@ class SimulationService:
             )
 
     def _persist(self, final: bool = False) -> None:
-        assert self.engine is not None
+        assert self.engine is not None and self.loop is not None
         rows = [
             {
                 "run_id": self.run_id,
@@ -310,6 +330,19 @@ class SimulationService:
                 session.execute(TelemetryRow.__table__.insert(), rows)  # type: ignore[attr-defined]
             if events:
                 session.execute(EventRow.__table__.insert(), events)  # type: ignore[attr-defined]
+            actions = self.loop.actions[self._saved_actions :]
+            session.add_all(
+                ActionRow(
+                    run_id=self.run_id,
+                    **{**asdict(a), "value": None if a.value is None else str(a.value)},
+                )
+                for a in actions
+            )
+            if final:  # incidents change until they close, so they are written once
+                for i in self.loop.incidents:
+                    values = asdict(i)
+                    number = values.pop("id")
+                    session.add(IncidentRow(run_id=self.run_id, number=number, **values))
             run = session.get(RunRow, self.run_id)
             if run is not None:
                 run.status, run.simulated_s = self.status, self.engine.time_s
@@ -318,3 +351,4 @@ class SimulationService:
                     run.summary = self.summary()
         self._pending = []
         self._saved_events = len(self.engine.log)
+        self._saved_actions = len(self.loop.actions)

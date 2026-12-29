@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
+from .controllers.base import CONTROLLERS, ControlLoop, make_controller
 from .simulation.config import SimulationConfig, load_config
 from .simulation.engine import SimulationEngine
 from .simulation.recorder import RunRecorder
@@ -55,8 +57,19 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--out", type=Path, default=Path("runs"), help="results folder (runs/)")
     run.add_argument("--format", choices=["csv", "parquet"], default="csv")
     run.add_argument("--no-save", action="store_true", help="print the summary only")
+    run.add_argument("--controller", choices=CONTROLLERS, default="none")
     run.add_argument("--quiet", action="store_true", help="no live progress")
     run.set_defaults(handler=_run)
+
+    compare = with_config("compare", "compare controllers on the same seeds")
+    compare.add_argument(
+        "--controllers", nargs="+", choices=CONTROLLERS, default=list(CONTROLLERS),
+        help="the first one is the reference",
+    )  # fmt: skip
+    compare.add_argument("--seeds", type=int, default=8, help="number of seeds, from --seed on")
+    compare.add_argument("--jobs", type=int, default=0, help="processes (default: CPU cores - 2)")
+    compare.add_argument("--out", type=Path, help="write all results to this JSON file")
+    compare.set_defaults(handler=_compare)
 
     show = with_config("show-config", "validate a scenario and print it fully resolved")
     show.set_defaults(handler=_show)
@@ -92,13 +105,38 @@ def _show(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compare(args: argparse.Namespace) -> int:
+    from .experiments.compare import compare
+
+    config = _load(args)
+    if args.seeds < 1 or len(set(args.controllers)) != len(args.controllers):
+        raise ValueError("--seeds must be positive and each controller may be named only once")
+    result = compare(
+        config, args.controllers, range(config.seed, config.seed + args.seeds), args.jobs
+    )
+    print(f"{config.name}: {args.seeds} seeds. All values are simulated.")
+    for name, metrics in result["comparison"].items():
+        print(f"\n{name}" + ("" if name == result["reference"] else " (difference, 95 % CI)"))
+        for metric, entry in metrics.items():
+            line = f"  {metric:<30}{entry['mean']:12.4f}"
+            if d := entry.get("difference"):
+                line += f"   {d['mean']:+.4f} [{d['low']:+.4f}, {d['high']:+.4f}]"
+            print(line)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        print(f"\nSaved to {args.out}")
+    return 0
+
+
 def _run(args: argparse.Namespace) -> int:
     config = _load(args)
     engine = SimulationEngine(config)
+    loop = ControlLoop(engine, make_controller(args.controller, config))
     recorder = None if args.no_save else RunRecorder(engine, args.out, args.format)
     print(
         f"{config.name}: {len(engine.stations)} base stations, {len(engine.devices)} devices, "
-        f"{config.duration_s:g} s, seed {config.seed}"
+        f"{config.duration_s:g} s, seed {config.seed}, controller {args.controller}"
     )
     progress = _Progress(engine, every=max(config.duration_s / 20, config.telemetry.interval_s))
 
@@ -111,14 +149,19 @@ def _run(args: argparse.Namespace) -> int:
     start = time.perf_counter()
     interrupted = False
     try:
-        engine.run(on_sample)
+        while not engine.finished:
+            sample = loop.step()
+            if sample is not None:
+                on_sample(sample)
     except KeyboardInterrupt:
         interrupted = True
         print("\nInterrupted: saving the completed part.", file=sys.stderr)
     elapsed = time.perf_counter() - start
     if recorder is not None:
-        recorder.close()
+        recorder.close(args.controller, loop.incidents, loop.actions)
     _print_summary(engine, elapsed)
+    if args.controller != "none":
+        print(f"  {'Incidents / actions':<26}{len(loop.incidents)} / {len(loop.actions)}")
     if recorder is not None:
         print(f"\nSaved to {recorder.path}")
     return 130 if interrupted else 0

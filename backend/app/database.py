@@ -6,7 +6,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, String, create_engine, delete, event, select
+from sqlalchemy import (
+    JSON,
+    ForeignKey,
+    String,
+    create_engine,
+    delete,
+    event,
+    inspect,
+    select,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 
@@ -31,6 +41,7 @@ class RunRow(Base):
     id: Mapped[str] = mapped_column(primary_key=True)
     name: Mapped[str]
     seed: Mapped[int]
+    controller: Mapped[str] = mapped_column(default="none", server_default="none")
     status: Mapped[str]
     config: Mapped[dict[str, Any]]
     config_sha256: Mapped[str]
@@ -84,6 +95,31 @@ class EventRow(Base):
     detail: Mapped[str]
 
 
+class IncidentRow(Base):
+    __tablename__ = "incidents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = _run_key()
+    number: Mapped[int]
+    kind: Mapped[str]
+    station: Mapped[str]
+    opened_s: Mapped[float]
+    closed_s: Mapped[float | None]
+    evidence: Mapped[str]
+
+
+class ActionRow(Base):
+    __tablename__ = "controller_actions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = _run_key()
+    time_s: Mapped[float]
+    kind: Mapped[str]
+    station: Mapped[str]
+    value: Mapped[str | None]
+    reason: Mapped[str]
+    incident: Mapped[int | None]
+    outcome: Mapped[str]
+
+
 class Database:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -95,6 +131,16 @@ class Database:
             connection.execute("PRAGMA journal_mode=WAL")
 
         Base.metadata.create_all(self.engine)
+        # Databases written before Phase 3 lack this column
+        columns = {c["name"] for c in inspect(self.engine).get_columns("simulation_runs")}
+        if "controller" not in columns:
+            with self.engine.begin() as connection:
+                connection.execute(
+                    text(
+                        "ALTER TABLE simulation_runs "
+                        "ADD COLUMN controller VARCHAR NOT NULL DEFAULT 'none'"
+                    )
+                )
         self.session: sessionmaker[Session] = sessionmaker(self.engine, expire_on_commit=False)
 
     def prune_runs(self, keep: int) -> None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -9,8 +10,10 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from starlette.websockets import WebSocketDisconnect
 
+from backend.app.database import ActionRow, Database, IncidentRow, RunRow
 from backend.app.main import create_app
 from backend.app.settings import Settings
 
@@ -120,6 +123,56 @@ def test_injected_failure_and_station_actions(client: TestClient) -> None:
     assert states[:3] == ["failed", "sleeping", "active"]
     assert "bs_failed" in [e["type"] for e in client.get("/api/events").json()]
     assert client.get("/api/runs").json()[0]["manual_actions"] == 2
+
+
+def test_controller_heals_and_explains_itself(client: TestClient) -> None:
+    assert client.get("/api/controllers").json() == ["none", "reactive"]
+    cut = {
+        "type": "backhaul_degradation",
+        "target": "BS-003",
+        "capacity_factor": 0.0,
+        "time_s": 10,
+        "duration_s": 20,
+    }
+    config = make_config(events=[cut]).model_dump(mode="json")
+    body = {"config": config, "controller": "reactive"}
+    assert client.post("/api/simulation/create", json=body).json()["controller"] == "reactive"
+    with client.websocket_connect("/ws/healing", headers=LOCAL) as healing:
+        assert healing.receive_json()["incidents"] == []
+        run_to_end(client)
+        incidents: list[Any] = []
+        actions: list[Any] = []
+        while not incidents or incidents[0]["closed_s"] is None or len(actions) < 2:
+            message = healing.receive_json()
+            incidents, actions = message["incidents"], actions + message["actions"]
+    assert [(i["kind"], i["station"]) for i in incidents] == [("backhaul_fault", "BS-003")]
+    assert [a["kind"] for a in actions] == ["relay_backhaul"] * 2
+    assert actions[0]["incident"] == incidents[0]["id"] and actions[1]["value"] is None
+    assert client.get("/api/incidents").json() == incidents
+    assert client.get("/api/actions", params={"since": 1}).json() == actions[1:]
+    database = client.app.state.database  # type: ignore[attr-defined]
+    with database.session() as session:
+        assert len(session.scalars(select(IncidentRow)).all()) == 1
+        assert len(session.scalars(select(ActionRow)).all()) == 2
+    assert client.get("/api/runs").json()[0]["controller"] == "reactive"
+    client.post("/api/simulation/reset")
+    assert client.get("/api/simulation/status").json()["controller"] == "reactive"
+    assert client.get("/api/incidents").json() == []
+
+
+def test_database_from_before_controllers_still_opens(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    Database(path).close()
+    with sqlite3.connect(path) as raw:
+        raw.execute("ALTER TABLE simulation_runs DROP COLUMN controller")
+        raw.execute(
+            "INSERT INTO simulation_runs (id, name, seed, status, config, config_sha256, "
+            "created_at, simulated_s, manual_actions) VALUES ('a','n',1,'stopped','{}','x','t',0,0)"
+        )
+    database = Database(path)
+    with database.session() as session:
+        assert session.get(RunRow, "a").controller == "none"
+    database.close()
 
 
 def test_coverage_map_follows_the_network(client: TestClient) -> None:

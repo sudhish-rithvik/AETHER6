@@ -9,7 +9,8 @@ Simulator -> Telemetry -> Digital twin -> Prediction -> Candidate actions
 Verification <- Execution <- Decision <- Risk and confidence <- Counterfactual evaluation
 ```
 
-Only the first two boxes exist. The packages for the others contain a docstring that
+The simulator and telemetry exist, and a reactive controller closes the loop without the steps in
+between. The packages for the others contain a docstring that
 names their phase, and no code.
 
 ## Simulator (`backend/simulation`)
@@ -29,8 +30,15 @@ Order of one tick: events, wake-ups, movement, propagation, association, traffic
 and backhaul, queues and latency, energy, telemetry.
 
 The controls on `SimulationEngine` (`sleep_station`, `wake_station`, `set_tx_power`,
-`set_resource_fraction`, `set_cell_offset`, `inject`) are the only way to act on the network, and
+`set_resource_fraction`, `set_cell_offset`, `relay_backhaul`, `inject`) are the only way to act on the network, and
 they reject out-of-range values. `clone()` returns an isolated copy for counterfactual runs.
+
+## Controllers and experiments
+
+`controllers/base` defines what a controller may see (`Observation`, without ground truth) and do
+(`Action`), and runs it in a `ControlLoop`. The command line, the server and the experiments all use
+that same loop. `controllers/incidents` detects and `controllers/reactive` responds; see
+[self-healing](self_healing.md). `experiments/compare` runs controllers on equal seeds.
 
 ## Server (`backend/app`)
 
@@ -64,6 +72,7 @@ page shows a feature that does not exist yet.
 | 12 | A single simulation at a time in the server | Enough for one user; experiments run through the command line, in parallel |
 | 13 | A 2D map, no 3D view | It shows everything measured so far. 3D would cost much and explain little |
 | 14 | Small components of our own instead of shadcn/ui | The interface needs five of them |
+| 15 | The reactive baseline was tuned until each response was at least defensible | A weak baseline would flatter every later controller |
 
 Decisions 8 and 9 were changed after inspecting results; the earlier values are recorded here
 because they affect comparability.

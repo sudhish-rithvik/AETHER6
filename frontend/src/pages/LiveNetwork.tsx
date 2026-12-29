@@ -34,7 +34,13 @@ function StationPanel({ id }: { id: string }) {
     ["Type", station.cell_type === "macro" ? "Macro cell" : "Small cell"],
     ["Connected devices", number(station.connected_devices)],
     ["Radio load", percent(station.resource_utilisation, 0)],
-    ["Backhaul load", percent(station.backhaul_utilisation, 0)],
+    [
+      "Backhaul load",
+      percent(station.backhaul_utilisation, 0) +
+        (station.backhaul_relay ? ` via ${station.backhaul_relay}` : ""),
+    ],
+    ["Backhaul capacity", `${number(station.backhaul_capacity_mbps)} Mbit/s`],
+    ["Handover bias", `${number(station.cell_offset_db)} dB`],
     ["Throughput", `${number(station.throughput_mbps, 1)} Mbit/s`],
     ["Offered traffic", `${number(station.offered_traffic_mbps, 1)} Mbit/s`],
     ["Waiting data", `${number(station.queue_mbit, 1)} Mbit`],

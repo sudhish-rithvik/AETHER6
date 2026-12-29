@@ -5,8 +5,8 @@
 | 0 | Project setup, documentation, research plan | Done, except the licence choice |
 | 1 | Command-line network simulator | Done |
 | 2 | API, database and dashboard | Done |
-| 3 | Reactive self-healing baseline | Next |
-| 4 | Datasets, failure and congestion prediction, anomaly detection | |
+| 3 | Reactive self-healing baseline | Done: [results](self_healing.md) |
+| 4 | Datasets, failure and congestion prediction, anomaly detection | Next |
 | 5 | Digital twin | Isolated cloning is ready |
 | 6 | Risk-aware unified controller | |
 | 7 | Energy optimisation | Sleep, wake-up and the power model are ready |
@@ -15,7 +15,6 @@
 | 10 | Benchmarks, statistics and manuscript material | |
 
 ## Carried forward from Phase 1
-- Phase 3: backhaul rerouting; sparser and more heavily loaded scenarios in which healing matters.
 - Phase 4: varied and partly hidden degradation patterns (see [limitations](limitations.md)).
 - Phase 5: mismatch between twin and simulator (the rest of specification scenario 8).
 - Phase 6: overload-induced failures, for real cascades.

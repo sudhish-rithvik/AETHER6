@@ -1,4 +1,1 @@
-"""Healing, energy and unified controllers.
-
-Not implemented yet: planned for Phases 3, 6 and 7, see docs/development_roadmap.md.
-"""
+"""Controllers that act on the network. Phase 3 provides the reactive baseline."""

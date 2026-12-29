@@ -88,3 +88,23 @@ async def events(socket: WebSocket) -> None:
             return {"run_id": service.run_id, "events": new} if new else None
 
     await _stream(socket, poll)
+
+
+@router.websocket("/ws/healing")
+async def healing(socket: WebSocket) -> None:
+    """All incidents whenever one opens or closes, and the new controller actions."""
+    service: SimulationService = socket.app.state.service
+    seen: dict[str, Any] = {"run_id": "", "incidents": None, "actions": 0}
+
+    def poll() -> Any | None:
+        with service.lock:
+            if service.run_id != seen["run_id"]:
+                seen.update(run_id=service.run_id, incidents=None, actions=0)
+            incidents = service.incidents()
+            actions = service.actions_since(seen["actions"])
+            if incidents == seen["incidents"] and not actions:
+                return None
+            seen.update(incidents=incidents, actions=seen["actions"] + len(actions))
+            return {"run_id": service.run_id, "incidents": incidents, "actions": actions}
+
+    await _stream(socket, poll)

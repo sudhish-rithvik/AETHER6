@@ -127,6 +127,9 @@ class CellClassConfig(Model):
     height_m: float = Field(gt=0)
     backhaul_capacity_mbps: float = Field(gt=0)
     backhaul_delay_ms: float = Field(ge=0)
+    relay_capacity_mbps: float = Field(
+        0, ge=0, description="Wireless link to a neighbour, usable when the own backhaul fails"
+    )
     wake_delay_s: float = Field(ge=0)
     propagation: PropagationConfig
     power: PowerConfig
@@ -150,6 +153,7 @@ def _macro() -> CellClassConfig:
         height_m=25.0,
         backhaul_capacity_mbps=1000.0,
         backhaul_delay_ms=2.0,
+        relay_capacity_mbps=300.0,
         wake_delay_s=30.0,
         propagation=PropagationConfig(
             los_exponent=2.2,
@@ -178,6 +182,7 @@ def _small() -> CellClassConfig:
         height_m=10.0,
         backhaul_capacity_mbps=500.0,
         backhaul_delay_ms=3.0,
+        relay_capacity_mbps=150.0,
         wake_delay_s=10.0,
         propagation=PropagationConfig(
             los_exponent=2.1,
