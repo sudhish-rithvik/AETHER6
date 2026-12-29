@@ -24,6 +24,7 @@ does not show.
 | `/ws/network` | `{simulation, base_stations, devices}`: the current state. `devices` holds one array per attribute |
 | `/ws/telemetry` | `{run_id, rows}`: network rows since the last message; a new connection receives the whole run first |
 | `/ws/events` | `{run_id, events}`: log entries, sent in the same way |
+| `/ws/twin` | `{run_id, twin}`: error, confidence and all checks of the digital twin, after every check |
 | `/ws/predictions` | `{run_id, predictions}`: the latest predictions, or null (no models, or first minute of a run) |
 | `/ws/healing` | `{run_id, incidents, actions}`: all incidents whenever one changes, and new actions |
 

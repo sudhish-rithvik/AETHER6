@@ -124,3 +124,21 @@ async def predictions(socket: WebSocket) -> None:
         return {"run_id": key[0], "predictions": service.predictions()}
 
     await _stream(socket, poll)
+
+
+@router.websocket("/ws/twin")
+async def twin(socket: WebSocket) -> None:
+    """The twin's agreement with the network, whenever a new check is available."""
+    service: SimulationService = socket.app.state.service
+    seen: list[Any] = ["", -1]
+
+    def poll() -> Any | None:
+        with service.lock:
+            state = service.twin_state()
+            key = [service.run_id, len(state["checks"]) if state else 0]
+            if key == seen:
+                return None
+            seen[:] = key
+        return {"run_id": key[0], "twin": state}
+
+    await _stream(socket, poll)

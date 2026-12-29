@@ -120,6 +120,16 @@ class ActionRow(Base):
     outcome: Mapped[str]
 
 
+class TwinEvaluationRow(Base):
+    """What the digital twin predicted for a set of options."""
+
+    __tablename__ = "twin_evaluations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = _run_key()
+    time_s: Mapped[float]
+    result: Mapped[dict[str, Any]]
+
+
 class Database:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

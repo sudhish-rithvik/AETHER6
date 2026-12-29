@@ -84,6 +84,13 @@ def _parser() -> argparse.ArgumentParser:
     train.add_argument("--no-deep", action="store_true", help="leave out the recurrent models")
     train.set_defaults(handler=_train)
 
+    twin = commands.add_parser("twin-accuracy", help="compare the twin's what-ifs with the truth")
+    twin.add_argument("--configs", type=Path, default=Path("configs"))
+    twin.add_argument("--seeds", type=int, default=8)
+    twin.add_argument("--jobs", type=int, default=0)
+    twin.add_argument("--out", type=Path, default=Path("reports/twin_accuracy.json"))
+    twin.set_defaults(handler=_twin_accuracy)
+
     show = with_config("show-config", "validate a scenario and print it fully resolved")
     show.set_defaults(handler=_show)
 
@@ -146,6 +153,26 @@ def _train(args: argparse.Namespace) -> int:
     print(f"\n{'Anomaly detection':<24}{'ROC-AUC':>8}{'false':>8}")
     for name, r in report["anomaly"].items():
         print(f"  {name:<22}{r['roc_auc']:8.3f}{r['false_alarm_rate']:8.1%}")
+    print(f"\nSaved to {args.out}")
+    return 0
+
+
+def _twin_accuracy(args: argparse.Namespace) -> int:
+    from .experiments.twin_accuracy import published_test
+
+    result = published_test(args.configs, range(1, args.seeds + 1), args.jobs)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(result, indent=1), encoding="utf-8")
+    print("Simulated. Effect of an action on satisfied devices, in points; distance of the")
+    print("chosen option from the best one; sync error between 0 and 1\n")
+    print(f"{'':<38}{'error':>7}{'corr':>7}{'range':>7}{'twin':>8}{'nothing':>9}{'sync':>7}")
+    for name, s in {"all with correct beliefs": result["summary"], **result["cases"]}.items():
+        q, c = s["qos_satisfied_ratio"], s["choice"]
+        corr = f"{q['correlation']:.2f}" if q["correlation"] is not None else "-"
+        print(
+            f"{name:<38}{100 * q['mean_absolute_error']:7.2f}{corr:>7}{q['inside_range']:7.0%}"
+            f"{c['twin']:8.2f}{c['nothing']:9.2f}{s['sync']['error']:7.3f}"
+        )
     print(f"\nSaved to {args.out}")
     return 0
 

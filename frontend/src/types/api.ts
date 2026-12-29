@@ -147,6 +147,42 @@ export interface ModelReport {
   >;
 }
 
+export interface TwinState {
+  time_s: number | null;
+  error: number | null;
+  max_error: number;
+  confidence: number;
+  degraded: boolean;
+  checks: {
+    time_s: number;
+    error: number;
+    load_error: number;
+    persistence_load_error: number | null;
+  }[];
+}
+
+export interface WhatIfAction {
+  kind: string;
+  station: string;
+  value: number | string | null;
+}
+
+export interface Evaluation {
+  time_s: number;
+  horizon_s: number;
+  futures: number;
+  confidence: number;
+  degraded: boolean;
+  assumed_failures: Record<string, number>;
+  base_station_ids: string[];
+  options: {
+    name: string;
+    metrics: Record<string, number | null>;
+    change: Record<string, { mean: number | null; low: number | null; high: number | null }>;
+    station_load: number[];
+  }[];
+}
+
 export interface TopologyStation {
   id: string;
   cell_type: "macro" | "small";

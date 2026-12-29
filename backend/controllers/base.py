@@ -22,6 +22,10 @@ class Observation:
     devices: Table
 
 
+def observation(sample: TelemetrySample) -> Observation:
+    return Observation(sample.time_s, sample.network, sample.base_stations, sample.devices)
+
+
 @dataclass(frozen=True)
 class Action:
     kind: ActionKind
@@ -81,8 +85,7 @@ class ControlLoop:
     def step(self) -> TelemetrySample | None:
         sample = self.engine.step()
         if sample is not None and self.controller is not None:
-            seen = Observation(sample.time_s, sample.network, sample.base_stations, sample.devices)
-            for action in self.controller.decide(seen):
+            for action in self.controller.decide(observation(sample)):
                 self.actions.append(self._apply(action))
         return sample
 

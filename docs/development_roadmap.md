@@ -7,15 +7,14 @@
 | 2 | API, database and dashboard | Done |
 | 3 | Reactive self-healing baseline | Done: [results](self_healing.md) |
 | 4 | Datasets, failure and congestion prediction, anomaly detection | Done: [results](prediction.md) |
-| 5 | Digital twin | Next; isolated cloning is ready |
-| 6 | Risk-aware unified controller | |
+| 5 | Digital twin | Done: [results](digital_twin.md) |
+| 6 | Risk-aware unified controller | Next |
 | 7 | Energy optimisation | Sleep, wake-up and the power model are ready |
 | 8 | Optional NVIDIA integrations | |
 | 9 | Reinforcement learning | |
 | 10 | Benchmarks, statistics and manuscript material | |
 
 ## Carried forward from Phase 1
-- Phase 5: mismatch between twin and simulator (the rest of specification scenario 8).
 - Phase 6: overload-induced failures, for real cascades.
 
 ## Carried forward from Phase 4

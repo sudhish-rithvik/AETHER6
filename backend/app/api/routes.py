@@ -10,11 +10,12 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
-from backend.controllers.base import CONTROLLERS
+from backend.controllers.base import CONTROLLERS, Action, ActionKind
+from backend.digital_twin.counterfactual import Option
 from backend.simulation.config import AnyEvent, SimulationConfig, load_config
 from backend.simulation.engine import SimulationEngine
 
-from ..database import RunRow, ScenarioRow, TelemetryRow
+from ..database import RunRow, ScenarioRow, TelemetryRow, TwinEvaluationRow
 from ..service import SimulationService, clean, records
 
 router = APIRouter(prefix="/api")
@@ -155,6 +156,65 @@ def models(request: Request) -> dict[str, Any] | None:
     if _service(request).predictor is None or not path.exists():
         return None
     return dict(json.loads(path.read_text(encoding="utf-8")))
+
+
+# --- digital twin -----------------------------------------------------------------------------
+
+
+class TwinAction(Body):
+    kind: ActionKind
+    station: str
+    value: float | str | None = None
+
+
+class TwinOption(Body):
+    name: str = Field(min_length=1, max_length=60)
+    actions: list[TwinAction] = Field(min_length=1, max_length=10)
+
+
+class EvaluateRequest(Body):
+    options: list[TwinOption] = Field(max_length=6, description="Compared with doing nothing")
+    horizon_s: float = Field(30, ge=5, le=120)
+    futures: int = Field(
+        8, ge=2, le=16, description="Possible futures that each option is tried in"
+    )
+    assumed_failures: dict[str, Annotated[float, Field(ge=0, le=120)]] = Field(
+        default={}, description="Station: seconds from now until it fails"
+    )
+
+
+@router.get("/twin/state", tags=["digital twin"])
+def twin_state(request: Request) -> dict[str, Any] | None:
+    """How well the twin follows the network, with every check so far; null without a run."""
+    return _service(request).twin_state()
+
+
+@router.get("/twin/confidence", tags=["digital twin"])
+def twin_confidence(request: Request) -> dict[str, Any] | None:
+    state = _service(request).twin_state()
+    keys = ("time_s", "confidence", "error", "max_error", "degraded")
+    return {k: state[k] for k in keys} if state else None
+
+
+@router.post("/twin/evaluate", tags=["digital twin"])
+def twin_evaluate(request: Request, body: EvaluateRequest) -> dict[str, Any]:
+    """Predicts what each option would lead to. Nothing is carried out."""
+    options = [
+        Option(o.name, tuple(Action(a.kind, a.station, a.value, "what-if") for a in o.actions))
+        for o in body.options
+    ]
+    return _service(request).evaluate(
+        options, body.horizon_s, body.futures, dict(body.assumed_failures)
+    )
+
+
+@router.get("/twin/evaluations/{number}", tags=["digital twin"])
+def twin_evaluation(request: Request, number: int) -> dict[str, Any]:
+    with request.app.state.database.session() as session:
+        row = session.get(TwinEvaluationRow, number)
+        if row is None:
+            raise HTTPException(404, "no such evaluation")
+        return {"id": row.id, **row.result}
 
 
 # --- network ----------------------------------------------------------------------------------

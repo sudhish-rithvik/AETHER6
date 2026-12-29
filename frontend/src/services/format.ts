@@ -1,4 +1,4 @@
-import type { ControllerAction, LogEntry } from "../types/api";
+import type { LogEntry, WhatIfAction } from "../types/api";
 
 const MISSING = "–";
 
@@ -57,7 +57,7 @@ export const INCIDENT_NAMES: Record<string, string> = {
   congestion: "Congestion",
 };
 
-export function describeAction(action: ControllerAction): string {
+export function describeAction(action: Pick<WhatIfAction, "kind" | "value">): string {
   switch (action.kind) {
     case "set_tx_power":
       return `Set transmit power to ${action.value} dBm`;

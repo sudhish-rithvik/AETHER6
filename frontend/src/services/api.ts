@@ -1,12 +1,14 @@
 import type {
   Config,
   Coverage,
+  Evaluation,
   ModelReport,
   Preset,
   SavedScenario,
   SimulationEvent,
   StoredRun,
   Topology,
+  WhatIfAction,
 } from "../types/api";
 
 export class ApiError extends Error {}
@@ -63,5 +65,10 @@ export const api = {
   deleteScenario: (id: number) => call("DELETE", `/scenarios/${id}`),
   validate: (config: unknown) => call<Config>("POST", "/scenarios/validate", config),
   models: () => call<ModelReport | null>("GET", "/models"),
+  evaluate: (body: {
+    options: { name: string; actions: WhatIfAction[] }[];
+    horizon_s: number;
+    assumed_failures: Record<string, number>;
+  }) => call<Evaluation>("POST", "/twin/evaluate", body),
   runs: () => call<StoredRun[]>("GET", "/runs"),
 };

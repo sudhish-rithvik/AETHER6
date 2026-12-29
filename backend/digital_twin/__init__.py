@@ -1,4 +1,1 @@
-"""Predictive digital twin.
-
-Not implemented yet: planned for Phase 5, see docs/development_roadmap.md.
-"""
+"""A twin that is kept in step through telemetry alone, and evaluates actions before they happen."""

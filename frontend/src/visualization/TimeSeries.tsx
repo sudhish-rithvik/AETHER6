@@ -1,14 +1,13 @@
 import { lazy, Suspense, useCallback, useState } from "react";
 import { clock, number } from "../services/format";
 import { useNetwork } from "../stores/network";
-import type { NetworkRow } from "../types/api";
 import type { Ink } from "./Chart";
 
 const Chart = lazy(() => import("./Chart"));
 const HEIGHT = 190;
 
 export interface Series {
-  key: keyof NetworkRow;
+  key: string;
   name: string;
   colour: "--series-1" | "--series-2" | "--series-3";
 }
@@ -20,7 +19,12 @@ interface Props {
   digits?: number;
   factor?: number;
   max?: number;
+  /** Other rows than the network telemetry; each needs `timestamp_s`. */
+  rows?: object[];
+  empty?: string;
 }
+
+type Row = Record<string, number | null> & { timestamp_s: number };
 
 /** Limit the points drawn; every n-th sample is kept, and always the last one. */
 export function thin<T>(rows: T[], limit: number): T[] {
@@ -28,11 +32,21 @@ export function thin<T>(rows: T[], limit: number): T[] {
   return step <= 1 ? rows : rows.filter((_, i) => (rows.length - 1 - i) % step === 0);
 }
 
-export function TimeSeries({ title, unit, series, digits = 1, factor = 1, max }: Props) {
-  const all = useNetwork((s) => s.rows);
+export function TimeSeries({
+  title,
+  unit,
+  series,
+  digits = 1,
+  factor = 1,
+  max,
+  rows,
+  empty = "Start the simulation to see data.",
+}: Props) {
+  const network = useNetwork((s) => s.rows);
+  const all = (rows ?? network) as Row[];
   const [table, setTable] = useState(false);
   const last = all.at(-1);
-  const value = (row: NetworkRow | undefined, key: keyof NetworkRow) => {
+  const value = (row: Row | undefined, key: string) => {
     const raw = row?.[key];
     return raw === null || raw === undefined ? null : raw * factor;
   };
@@ -110,7 +124,7 @@ export function TimeSeries({ title, unit, series, digits = 1, factor = 1, max }:
       </header>
       {all.length === 0 ? (
         <p className="grid place-items-center text-muted" style={{ height: HEIGHT }}>
-          Start the simulation to see data.
+          {empty}
         </p>
       ) : table ? (
         <div className="overflow-auto" style={{ height: HEIGHT }}>

@@ -8,7 +8,7 @@
 4. Report the mean, standard deviation and 95 % confidence interval over seeds, including
    unfavourable and null results. Choose the number of seeds from a pilot run.
 5. Tune on one set of seeds and evaluate on another. Split prediction datasets by run, never by row.
-6. A digital twin may not see the simulator's future: use `clone(reseed=..., forget_future=True)`.
+6. A digital twin may see telemetry only, never the simulator (`digital_twin/state_manager`).
    A twin that shares the simulator's exact equations is still optimistic, so mismatch between the
    two must be an experimental variable.
 

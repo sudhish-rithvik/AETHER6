@@ -79,13 +79,6 @@ export default function Scenarios() {
   const controller = picked ?? current ?? "none";
   const file = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const open = useRef(true);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
 
   const refresh = async () => setSaved(await api.scenarios());
   useEffect(() => {
@@ -117,8 +110,9 @@ export default function Scenarios() {
       await api.create(config, controller);
       await api.control("start");
     });
-    // Whoever has moved on to another page meanwhile stays there
-    if (started && open.current) await navigate("/");
+    // Whoever has moved on to another page meanwhile stays there. The address knows first: this
+    // page stays on screen until the next one has loaded
+    if (started && window.location.hash.startsWith("#/scenarios")) await navigate("/");
   };
   const save = async () => {
     const done = await attempt(async () => {

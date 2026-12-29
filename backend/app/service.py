@@ -12,7 +12,10 @@ from typing import Any, Literal
 
 import numpy as np
 
-from backend.controllers.base import ControlLoop, make_controller
+from backend.controllers.base import ControlLoop, make_controller, observation
+from backend.digital_twin.counterfactual import METRICS, Option, Outcome, evaluate
+from backend.digital_twin.state_manager import StateManager
+from backend.digital_twin.synchronization import DigitalTwin, TwinSettings
 from backend.intelligence.registry import Prediction, Predictor
 from backend.intelligence.training import LOAD_HORIZONS_S
 from backend.simulation.config import AnyEvent, SimulationConfig
@@ -28,11 +31,13 @@ from .database import (
     IncidentRow,
     RunRow,
     TelemetryRow,
+    TwinEvaluationRow,
 )
 
 Status = Literal["idle", "ready", "running", "paused", "stopped", "finished", "error"]
 HISTORY = 3600
 BATCH = 30
+FORECAST_EVERY_S = 1.0  # real time between two forecasts of the live twin
 
 
 class Conflict(Exception):
@@ -68,6 +73,9 @@ class SimulationService:
         predictor: Predictor | None = None,
     ) -> None:
         self.predictor = predictor
+        self.twin: DigitalTwin | None = None
+        self._evaluating = threading.Lock()
+        self._forecast_at = 0.0  # real time of the last forecast
         self._predicting = threading.Lock()
         self._predicted: tuple[tuple[str, float], dict[str, Any]] | None = None
         self.database = database
@@ -94,6 +102,54 @@ class SimulationService:
     def engine(self) -> SimulationEngine | None:
         return self.loop.engine if self.loop else None
 
+    # --- digital twin -----------------------------------------------------------------------
+
+    def twin_state(self) -> dict[str, Any] | None:
+        with self.lock:
+            return dict(clean(self.twin.describe())) if self.twin else None
+
+    def evaluate(
+        self,
+        options: list[Option],
+        horizon_s: float,
+        futures: int,
+        assumed_failures: dict[str, float],
+    ) -> dict[str, Any]:
+        """Tries options in the twin. The running simulation is neither changed nor held up."""
+        with self.lock:
+            if self.twin is None or self.twin.state.time_s is None:
+                raise Conflict("the twin has not seen any telemetry yet")
+            run_id, time_s, confidence = self.run_id, self.twin.state.time_s, self.twin.confidence
+            degraded = self.twin.degraded
+            state = self.twin.state.copy()
+        with self._evaluating:  # one at a time: each takes a processor core for seconds
+            everything = [Option("No action"), *options]
+            outcomes = evaluate(state, everything, horizon_s, futures, assumed_failures)
+        ids = state.engine.stations.ids
+        result = dict(
+            clean(
+                {
+                    "data_kind": "predicted",
+                    "run_id": run_id,
+                    "time_s": time_s,
+                    "horizon_s": horizon_s,
+                    "futures": futures,
+                    "confidence": confidence,
+                    "degraded": degraded,
+                    "assumed_failures": assumed_failures,
+                    "base_station_ids": ids,
+                    "options": [_outcome_view(o, outcomes[0]) for o in outcomes],
+                }
+            )
+        )
+        with self.database.session.begin() as session:
+            if session.get(RunRow, run_id) is not None:  # the run may have been deleted meanwhile
+                row = TwinEvaluationRow(run_id=run_id, time_s=time_s, result=result)
+                session.add(row)
+                session.flush()
+                result = {"id": row.id, **result}
+        return result
+
     # --- lifecycle ------------------------------------------------------------------------
 
     def create(self, config: SimulationConfig, controller: str = "none") -> None:
@@ -102,8 +158,10 @@ class SimulationService:
             raise ValueError(f"devices x base stations must not exceed {self.max_links}")
         # Either may refuse its input; keep the old run in that case
         loop = ControlLoop(SimulationEngine(config), make_controller(controller, config))
+        twin = DigitalTwin(StateManager(config, TwinSettings().seed))
         self._halt("stopped")
         with self.lock:
+            self.twin = twin
             self.loop, self.config, self.controller = loop, config, controller
             self.run_id = uuid.uuid4().hex[:12]
             self.status, self.error = "ready", None
@@ -292,6 +350,13 @@ class SimulationService:
                 self.status, self.error = "error", f"{type(error).__name__}: {error}"
                 raise
 
+    def _follow(self, twin: DigitalTwin, sample: TelemetrySample) -> None:
+        """At high speed the twin checks itself less often, so that it does not become the brake."""
+        made, now = twin.forecasts, time.perf_counter()
+        twin.observe(observation(sample), forecast=now - self._forecast_at >= FORECAST_EVERY_S)
+        if twin.forecasts > made:
+            self._forecast_at = now
+
     def _advance(self) -> None:
         assert self.loop is not None
         loop, engine = self.loop, self.loop.engine
@@ -316,6 +381,8 @@ class SimulationService:
                     self.latest = sample
                     if self.predictor:
                         self.predictor.observe(sample.base_stations)
+                    if self.twin:
+                        self._follow(self.twin, sample)
                     row = {k: v[0] for k, v in sample.network.items()}
                     self.history.append((self.samples, clean(row)))
                     self._pending.append(sample)
@@ -406,3 +473,17 @@ class SimulationService:
         self._pending = []
         self._saved_events = len(self.engine.log)
         self._saved_actions = len(self.loop.actions)
+
+
+def _outcome_view(outcome: Outcome, reference: Outcome) -> dict[str, Any]:
+    """Means, and the range of the difference from no action over the possible futures."""
+    changes = {m: outcome.change(reference, m) for m in METRICS}
+    return {
+        "name": outcome.option.name,
+        "actions": [asdict(a) for a in outcome.option.actions],
+        "metrics": {m: outcome.mean(m) for m in METRICS},
+        "change": {
+            m: {"mean": np.mean(v), "low": np.min(v), "high": np.max(v)} for m, v in changes.items()
+        },
+        "station_load": outcome.station_load.mean(axis=0),
+    }

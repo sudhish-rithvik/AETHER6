@@ -11,6 +11,7 @@ import type {
   SimulationState,
   Station,
   Topology,
+  TwinState,
 } from "../types/api";
 
 const MAX_ROWS = 3600;
@@ -30,6 +31,7 @@ interface NetworkStore {
   incidents: Incident[];
   actions: ControllerAction[];
   predictions: Predictions | null;
+  twin: TwinState | null;
   notice: string | null;
   applyFrame: (frame: Frame) => void;
   applyRows: (runId: string, rows: NetworkRow[]) => void;
@@ -52,6 +54,7 @@ export const useNetwork = create<NetworkStore>()((set) => ({
   incidents: [],
   actions: [],
   predictions: null,
+  twin: null,
   notice: null,
   applyFrame: (frame) =>
     set((state) => {
@@ -160,6 +163,11 @@ export function connect(): () => void {
     () => {},
     (m: { predictions: Predictions | null }) =>
       useNetwork.setState({ predictions: m.predictions }),
+  );
+  open(
+    "/ws/twin",
+    () => {},
+    (m: { twin: TwinState | null }) => useNetwork.setState({ twin: m.twin }),
   );
   return () => {
     closed = true;

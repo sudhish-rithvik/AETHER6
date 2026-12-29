@@ -93,6 +93,23 @@ test("the reactive controller repairs a cut backhaul and explains why", async ({
   await shoot(page, "predictions");
 });
 
+test("the twin compares options without carrying them out", async ({ page }) => {
+  await page.goto("/#/twin");
+  await expect(page.getByText("In step")).toBeVisible(); // from the run of the previous test
+  const form = page.getByRole("region", { name: "What if" });
+  await form.getByRole("button", { name: "Add option" }).click();
+  await form.getByLabel("Action").nth(1).selectOption({ label: "Set handover bias (dB)" });
+  await form.getByLabel("Look ahead").selectOption("10");
+  await form.getByRole("button", { name: "Evaluate" }).click();
+  const result = page.getByRole("region", { name: "Predicted outcomes" });
+  await expect(result).toContainText("No action", { timeout: 20_000 });
+  await expect(result).toContainText("BS-001: Put to sleep");
+  await expect(result).toContainText("BS-001: Set handover bias to -4 dB");
+  await shoot(page, "twin");
+  await open(page, "Logs and runs");
+  await expect(page.getByRole("region", { name: "Events of this run" })).not.toContainText("asleep");
+});
+
 test("an invalid scenario is explained and does not replace the simulation", async ({ page }) => {
   await page.goto("/#/scenarios");
   await page.getByRole("region", { name: "General" }).getByLabel("Duration (s)").fill("-5");
@@ -115,7 +132,7 @@ test("scenario files are checked on import", async ({ page }) => {
 
 test("the layout fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const pages = ["network", "healing", "predictions", "energy", "scenarios", "logs"];
+  const pages = ["network", "healing", "predictions", "twin", "energy", "scenarios", "logs"];
   for (const path of ["/", ...pages.map((p) => `/#/${p}`)]) {
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();

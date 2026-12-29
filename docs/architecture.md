@@ -46,6 +46,13 @@ that same loop. `controllers/incidents` detects and `controllers/reactive` respo
 `training` compares the models with the metrics in `evaluation`, and `registry` saves them and
 predicts live. Training and live prediction share `features`. See [prediction](prediction.md).
 
+## Digital twin (`backend/digital_twin`)
+
+`state_manager` rebuilds the network from observations, `counterfactual` runs options in several
+possible futures, and `synchronization` compares forecasts with reality. The twin reuses the
+simulator's engine with estimated conditions in place of the fault injector. See
+[digital twin](digital_twin.md).
+
 ## Server (`backend/app`)
 
 `service` runs one simulation in a background thread and is the only code that touches its engine;
@@ -82,6 +89,8 @@ page shows a feature that does not exist yet.
 | 16 | Models are stored with skops instead of pickle | Loading a pickle can run any code |
 | 17 | PyTorch is optional | Only the recurrent models need it, and they were not better |
 | 18 | Predictions are calculated when a viewer asks, outside the simulation's lock | They take about 37 ms, against 3 ms for a simulated second |
+| 19 | The twin is built from telemetry instead of cloning the simulator | A clone knows hidden health and the exact shadowing of every link, so its what-ifs would look better than they could be. Replaces decision 4 for all controllers |
+| 20 | The live twin makes at most one forecast per real second | Its checks slowed a run at 50x speed down to 15x. Experiments keep every check |
 
 Decisions 8 and 9 were changed after inspecting results; the earlier values are recorded here
 because they affect comparability.
