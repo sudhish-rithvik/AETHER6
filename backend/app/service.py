@@ -13,6 +13,8 @@ from typing import Any, Literal
 import numpy as np
 
 from backend.controllers.base import ControlLoop, make_controller
+from backend.intelligence.registry import Prediction, Predictor
+from backend.intelligence.training import LOAD_HORIZONS_S
 from backend.simulation.config import AnyEvent, SimulationConfig
 from backend.simulation.engine import SimulationEngine
 from backend.simulation.telemetry import Table, TelemetrySample
@@ -58,7 +60,16 @@ def records(table: Table) -> list[dict[str, Any]]:
 
 
 class SimulationService:
-    def __init__(self, database: Database, kept_runs: int, max_links: int) -> None:
+    def __init__(
+        self,
+        database: Database,
+        kept_runs: int,
+        max_links: int,
+        predictor: Predictor | None = None,
+    ) -> None:
+        self.predictor = predictor
+        self._predicting = threading.Lock()
+        self._predicted: tuple[tuple[str, float], dict[str, Any]] | None = None
         self.database = database
         self.kept_runs = kept_runs
         self.max_links = max_links
@@ -98,6 +109,8 @@ class SimulationService:
             self.status, self.error = "ready", None
             self.latest, self.samples, self.manual_actions = None, 0, 0
             self.history.clear()
+            if self.predictor:
+                self.predictor.reset()
             self._pending, self._saved_events, self._saved_actions = [], 0, 0
             self._save_run()
         self.database.prune_runs(self.kept_runs)
@@ -219,6 +232,45 @@ class SimulationService:
         with self.lock:
             return [asdict(a) for a in self.loop.actions[index:]] if self.loop else []
 
+    def predictions(self) -> dict[str, Any] | None:
+        """Computed on request, so that nobody pays for predictions that nobody looks at.
+
+        The models take tens of milliseconds, so they run outside the lock of the simulation.
+        """
+        with self.lock:
+            window = self.predictor.window() if self.predictor else None
+            if self.predictor is None or self.latest is None or window is None:
+                return None
+            run_id, table = self.run_id, self.latest.base_stations
+        with self._predicting:  # several viewers share one calculation
+            key = (run_id, float(table["timestamp_s"][0]))
+            if self._predicted is None or self._predicted[0] != key:
+                result = self.predictor.predict_from(window, table)
+                self._predicted = key, self._prediction_view(self.predictor, result, table)
+            return self._predicted[1]
+
+    @staticmethod
+    def _prediction_view(predictor: Predictor, result: Prediction, table: Table) -> dict[str, Any]:
+        stations = [
+            {
+                "base_station_id": name,
+                "failure_probability": result.failure_probability[i],
+                "load": result.load[i],
+                "load_upper": result.load_upper[i],
+                "anomaly": result.anomaly[i],
+            }
+            for i, name in enumerate(table["base_station_id"])
+        ]
+        view = {
+            "data_kind": "predicted",
+            "time_s": result.time_s,
+            "failure_horizon_s": predictor.settings["failure_horizon_s"],
+            "failure_threshold": predictor.threshold,
+            "load_horizons_s": LOAD_HORIZONS_S,
+            "stations": stations,
+        }
+        return dict(clean(view))
+
     def require_engine(self) -> SimulationEngine:
         if self.engine is None:
             raise Conflict("no simulation has been created")
@@ -262,6 +314,8 @@ class SimulationService:
                 if sample is not None:
                     self.samples += 1
                     self.latest = sample
+                    if self.predictor:
+                        self.predictor.observe(sample.base_stations)
                     row = {k: v[0] for k, v in sample.network.items()}
                     self.history.append((self.samples, clean(row)))
                     self._pending.append(sample)

@@ -108,3 +108,19 @@ async def healing(socket: WebSocket) -> None:
             return {"run_id": service.run_id, "incidents": incidents, "actions": actions}
 
     await _stream(socket, poll)
+
+
+@router.websocket("/ws/predictions")
+async def predictions(socket: WebSocket) -> None:
+    service: SimulationService = socket.app.state.service
+    seen: list[Any] = ["", -1.0]
+
+    def poll() -> Any | None:
+        with service.lock:
+            key = [service.run_id, service.latest.time_s if service.latest else 0.0]
+            if key == seen:
+                return None
+            seen[:] = key
+        return {"run_id": key[0], "predictions": service.predictions()}
+
+    await _stream(socket, poll)

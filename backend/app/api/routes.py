@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Annotated, Any, Literal
 
 import yaml
@@ -136,6 +137,24 @@ def incidents(request: Request) -> list[dict[str, Any]]:
 def actions(request: Request, since: Annotated[int, Query(ge=0)] = 0) -> list[dict[str, Any]]:
     """What the controller did in the current run, with its reasons."""
     return _service(request).actions_since(since)
+
+
+# --- prediction ---------------------------------------------------------------------------------
+
+
+@router.get("/predictions", tags=["prediction"])
+def predictions(request: Request) -> dict[str, Any] | None:
+    """Null without trained models, and during the first minute of a run."""
+    return _service(request).predictions()
+
+
+@router.get("/models", tags=["prediction"])
+def models(request: Request) -> dict[str, Any] | None:
+    """Test results of the trained models; null if none have been trained."""
+    path = request.app.state.settings.models / "report.json"
+    if _service(request).predictor is None or not path.exists():
+        return None
+    return dict(json.loads(path.read_text(encoding="utf-8")))
 
 
 # --- network ----------------------------------------------------------------------------------

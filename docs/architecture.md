@@ -40,6 +40,12 @@ they reject out-of-range values. `clone()` returns an isolated copy for counterf
 that same loop. `controllers/incidents` detects and `controllers/reactive` responds; see
 [self-healing](self_healing.md). `experiments/compare` runs controllers on equal seeds.
 
+## Prediction (`backend/intelligence`)
+
+`datasets` runs random scenarios in parallel and labels them, `features` turns telemetry into inputs,
+`training` compares the models with the metrics in `evaluation`, and `registry` saves them and
+predicts live. Training and live prediction share `features`. See [prediction](prediction.md).
+
 ## Server (`backend/app`)
 
 `service` runs one simulation in a background thread and is the only code that touches its engine;
@@ -49,7 +55,7 @@ browser skips frames instead of slowing the simulation down.
 
 ## Dashboard (`frontend`)
 
-React and TypeScript. One store (`stores/network`) is fed by the three WebSocket streams, and every
+React and TypeScript. One store (`stores/network`) is fed by the WebSocket streams, and every
 page reads from it. `visualization/NetworkMap` draws the map: a canvas for the signal, buildings and
 devices, and SVG for the stations, which can be used with the keyboard and by screen readers. No
 page shows a feature that does not exist yet.
@@ -67,12 +73,15 @@ page shows a feature that does not exist yet.
 | 7 | A failed site is charged its sleep power | Otherwise an outage would count as an energy saving |
 | 8 | Handover is decided on the first tick a neighbour is 3 dB better | Real networks decide in well under a second. Waiting one more 1 s tick caused about 1 % outage for the fastest devices, an artefact that later controllers could have "fixed" |
 | 9 | Default demand loads cells to roughly 13-28 % | The first default (about 600 Mbit/s) saturated the network, so "normal" operation was already congested |
-| 10 | NetworkX, SciPy, SimPy and pandas are not dependencies yet | Nothing in Phase 1 needs them |
+| 10 | NetworkX, SimPy and pandas are not dependencies | Nothing needs them |
 | 11 | SQLite in one file | A single local user; nothing to install or operate |
 | 12 | A single simulation at a time in the server | Enough for one user; experiments run through the command line, in parallel |
 | 13 | A 2D map, no 3D view | It shows everything measured so far. 3D would cost much and explain little |
 | 14 | Small components of our own instead of shadcn/ui | The interface needs five of them |
 | 15 | The reactive baseline was tuned until each response was at least defensible | A weak baseline would flatter every later controller |
+| 16 | Models are stored with skops instead of pickle | Loading a pickle can run any code |
+| 17 | PyTorch is optional | Only the recurrent models need it, and they were not better |
+| 18 | Predictions are calculated when a viewer asks, outside the simulation's lock | They take about 37 ms, against 3 ms for a simulated second |
 
 Decisions 8 and 9 were changed after inspecting results; the earlier values are recorded here
 because they affect comparability.

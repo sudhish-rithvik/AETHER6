@@ -71,6 +71,19 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("--out", type=Path, help="write all results to this JSON file")
     compare.set_defaults(handler=_compare)
 
+    dataset = with_config("dataset", "simulate random faults and save a labelled dataset")
+    dataset.add_argument("--runs", type=int, default=200)
+    dataset.add_argument("--out", type=Path, default=Path("datasets/default"))
+    dataset.add_argument("--jobs", type=int, default=0)
+    dataset.set_defaults(handler=_dataset)
+
+    train = commands.add_parser("train", help="train and compare the prediction models")
+    train.add_argument("--dataset", type=Path, default=Path("datasets/default"))
+    train.add_argument("--out", type=Path, default=Path("models/default"))
+    train.add_argument("--seed", type=int, default=0)
+    train.add_argument("--no-deep", action="store_true", help="leave out the recurrent models")
+    train.set_defaults(handler=_train)
+
     show = with_config("show-config", "validate a scenario and print it fully resolved")
     show.set_defaults(handler=_show)
 
@@ -102,6 +115,38 @@ def _load(args: argparse.Namespace) -> SimulationConfig:
 
 def _show(args: argparse.Namespace) -> int:
     print(yaml.safe_dump(_load(args).model_dump(mode="json"), sort_keys=False), end="")
+    return 0
+
+
+def _dataset(args: argparse.Namespace) -> int:
+    from .intelligence.datasets import generate
+
+    config = _load(args)
+    metadata = generate(config, args.runs, config.seed, args.out, args.jobs)
+    print(f"Saved {len(metadata['runs'])} simulated runs to {args.out}")
+    return 0
+
+
+def _train(args: argparse.Namespace) -> int:
+    from .intelligence.registry import save
+    from .intelligence.training import train_all
+
+    report, models = train_all(args.dataset, args.seed, False if args.no_deep else None)
+    save(models, report, args.out)
+    print(f"\nTest results on {report['runs']['test']} simulated runs the models never saw")
+    print(f"\n{'Failure within 60 s':<24}{'PR-AUC':>8}{'found':>8}{'lead':>8}{'false/h':>9}")
+    for name, r in report["failure"].items():
+        e = r["events"]["all"]
+        found, lead = f"{e['detected']}/{e['failures']}", e["median_lead_s"] or float("nan")
+        false = e["false_alarms_per_station_hour"]
+        print(f"  {name:<22}{r['pr_auc']:8.3f}{found:>8}{lead:6.0f} s{false:9.2f}")
+    print(f"\n{'Radio load, mean error':<24}{'10 s':>8}{'30 s':>8}{'60 s':>8}")
+    for name, r in report["load"].items():
+        print(f"  {name:<22}" + "".join(f"{r[h]['mae']:8.3f}" for h in ("10s", "30s", "60s")))
+    print(f"\n{'Anomaly detection':<24}{'ROC-AUC':>8}{'false':>8}")
+    for name, r in report["anomaly"].items():
+        print(f"  {name:<22}{r['roc_auc']:8.3f}{r['false_alarm_rate']:8.1%}")
+    print(f"\nSaved to {args.out}")
     return 0
 
 

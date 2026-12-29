@@ -1,4 +1,4 @@
-.PHONY: setup setup-node build serve dev run test e2e lint format benchmark clean
+.PHONY: setup setup-node build serve dev run test e2e models lint format benchmark clean
 
 # Prefer the project-local Node.js when it exists
 export PATH := $(CURDIR)/.nodeenv/bin:$(PATH)
@@ -25,6 +25,12 @@ dev: frontend/node_modules    ## Dashboard with hot reload at :5173; needs `uv r
 
 run:        ## Run the default scenario and save results under runs/
 	uv run aether6 run --config configs/default.yaml
+
+datasets/default/metadata.json:
+	uv run aether6 dataset --config configs/default.yaml --duration 900 --seed 1000
+
+models: datasets/default/metadata.json  ## Simulate training data and train the prediction models
+	uv run aether6 train
 
 test: frontend/node_modules
 	uv run pytest

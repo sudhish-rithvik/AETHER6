@@ -84,6 +84,7 @@ class FailureInjector:
     def _apply(self, time_s: float, stations: BaseStations) -> list[LogEntry]:
         log: list[LogEntry] = []
         stations.health[:] = 1.0
+        stations.sensed_health[:] = 1.0
         stations.backhaul_factor[:] = 1.0
         down: dict[int, str] = {}
         for item in self.tracked:
@@ -96,9 +97,12 @@ class FailureInjector:
                 index = self.ids.index(event.target)
                 health = item.held_health
                 if health is None:
-                    health = max(1 - (time_s - event.time_s) / event.time_to_failure_s, 0.0)
+                    worn = (time_s - event.time_s) / event.time_to_failure_s
+                    health = max(1 - worn**event.shape, event.lowest_health, 0.0)
                 stations.health[index] = min(stations.health[index], health)
-                if health <= EPS:
+                sensed = 1 - event.sensor_visibility * (1 - health)
+                stations.sensed_health[index] = min(stations.sensed_health[index], sensed)
+                if health <= event.failure_health + EPS:
                     down[index] = event.type
             elif isinstance(event, BackhaulEvent):
                 stations.backhaul_factor[self.ids.index(event.target)] *= event.capacity_factor

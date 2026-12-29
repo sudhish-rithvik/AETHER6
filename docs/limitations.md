@@ -25,9 +25,9 @@ comparisons under identical conditions are the intended use; absolute values are
   dependency model planned for Phase 6.
 
 ## Failures and energy
-- Degradation is a straight line to failure, visible in the health and temperature sensors.
-  Predicting it is therefore easy. Phase 4 must add varied and partly hidden fault patterns before
-  any prediction accuracy means something.
+- The numbered scenarios use wear in a straight line that the sensors see fully, which is easy to
+  predict. The training data for [prediction](prediction.md) has curved, partly hidden and harmless
+  wear as well, but these patterns are invented, not taken from real equipment.
 - The power figures are for LTE-era equipment and are reused at every frequency.
 
 ## Observed behaviour that affects later research

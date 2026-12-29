@@ -81,7 +81,7 @@ class RunRecorder:
             "simulated_s": self.engine.time_s,
             "started_at": self.started,
             "aether6_version": __version__,
-            "git_commit": _git_commit(),
+            "git_commit": git_commit(),
             "python": platform.python_version(),
             "numpy": np.__version__,
             "platform": platform.platform(),
@@ -144,7 +144,7 @@ def _text(column: np.ndarray) -> list[Any]:
     return column.tolist()
 
 
-def _git_commit() -> str | None:
+def git_commit() -> str | None:
     """Commit of the source tree, marked when it has uncommitted changes."""
     root = Path(__file__).resolve().parents[2]
     try:

@@ -18,6 +18,7 @@ class Settings:
     allowed_hosts: tuple[str, ...] = ("localhost", "127.0.0.1")
     scenarios: Path = ROOT / "configs"
     frontend: Path = ROOT / "frontend/dist"
+    models: Path = ROOT / "models/default"
     refresh_hz: float = 5.0
     kept_runs: int = 20
     # Upper bound on devices x base stations accepted over the API, to protect memory
@@ -31,6 +32,7 @@ class Settings:
             ("host", str),
             ("port", int),
             ("database", Path),
+            ("models", Path),
             ("refresh_hz", float),
             ("kept_runs", int),
         ):

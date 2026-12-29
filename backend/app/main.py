@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -16,11 +17,14 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from backend import __version__
+from backend.intelligence.registry import Predictor
 
 from .api import routes, streams
 from .database import Database
 from .service import Conflict, SimulationService
 from .settings import Settings
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class OriginGuard:
@@ -55,7 +59,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database = Database(settings.database)
-        service = SimulationService(database, settings.kept_runs, settings.max_links)
+        predictor = None
+        try:
+            predictor = Predictor(settings.models)
+        except (FileNotFoundError, ValueError) as error:
+            logger.warning("Predictions are off: %s", error)
+        service = SimulationService(database, settings.kept_runs, settings.max_links, predictor)
         app.state.settings, app.state.database = settings, database
         app.state.service = service
         app.state.presets = routes.load_presets(settings.scenarios)

@@ -104,6 +104,49 @@ export interface ControllerAction {
   outcome: string;
 }
 
+export interface Predictions {
+  time_s: number;
+  failure_horizon_s: number;
+  failure_threshold: number;
+  load_horizons_s: number[];
+  stations: {
+    base_station_id: string;
+    failure_probability: number | null;
+    load: (number | null)[];
+    load_upper: (number | null)[];
+    anomaly: number | null;
+  }[];
+}
+
+export interface FailureResult {
+  pr_auc: number;
+  pr_auc_interval: [number, number];
+  precision: number;
+  recall: number;
+  prevalence: number;
+  calibrated: { calibration_error: number };
+  events: {
+    all: {
+      failures: number;
+      detected: number;
+      median_lead_s: number | null;
+      false_alarms_per_station_hour: number;
+    };
+  };
+}
+
+export interface ModelReport {
+  dataset: string;
+  runs: Record<"train" | "validation" | "test", number>;
+  failure_horizon_s: number;
+  failure: Record<string, FailureResult>;
+  load: Record<string, Record<"10s" | "30s" | "60s", { mae: number; rmse: number }>>;
+  anomaly: Record<
+    string,
+    { roc_auc: number; false_alarm_rate: number; recall: Record<string, number> }
+  >;
+}
+
 export interface TopologyStation {
   id: string;
   cell_type: "macro" | "small";

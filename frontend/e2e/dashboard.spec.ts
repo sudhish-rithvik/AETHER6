@@ -85,6 +85,12 @@ test("the reactive controller repairs a cut backhaul and explains why", async ({
   await expect(actions).toContainText("carry traffic over a neighbour");
   await expect(page.getByRole("region", { name: "Incidents" })).toContainText("Backhaul fault");
   await shoot(page, "healing");
+  await open(page, "Predictions");
+  // Which of the two depends on whether models have been trained on this computer
+  await expect(page.getByRole("region", { name: /^(Live|No models)/ })).toContainText(
+    /Predicted at|make models/,
+  );
+  await shoot(page, "predictions");
 });
 
 test("an invalid scenario is explained and does not replace the simulation", async ({ page }) => {
@@ -109,7 +115,8 @@ test("scenario files are checked on import", async ({ page }) => {
 
 test("the layout fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/", "/#/network", "/#/healing", "/#/energy", "/#/scenarios", "/#/logs"]) {
+  const pages = ["network", "healing", "predictions", "energy", "scenarios", "logs"];
+  for (const path of ["/", ...pages.map((p) => `/#/${p}`)]) {
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();
     const overflow = await page.evaluate(

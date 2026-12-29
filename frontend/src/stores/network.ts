@@ -7,6 +7,7 @@ import type {
   Incident,
   LogEntry,
   NetworkRow,
+  Predictions,
   SimulationState,
   Station,
   Topology,
@@ -28,6 +29,7 @@ interface NetworkStore {
   healingRun: string;
   incidents: Incident[];
   actions: ControllerAction[];
+  predictions: Predictions | null;
   notice: string | null;
   applyFrame: (frame: Frame) => void;
   applyRows: (runId: string, rows: NetworkRow[]) => void;
@@ -49,6 +51,7 @@ export const useNetwork = create<NetworkStore>()((set) => ({
   healingRun: "",
   incidents: [],
   actions: [],
+  predictions: null,
   notice: null,
   applyFrame: (frame) =>
     set((state) => {
@@ -151,6 +154,12 @@ export function connect(): () => void {
     () => useNetwork.setState({ incidents: [], actions: [] }),
     (m: { run_id: string; incidents: Incident[]; actions: ControllerAction[] }) =>
       useNetwork.getState().applyHealing(m.run_id, m.incidents, m.actions),
+  );
+  open(
+    "/ws/predictions",
+    () => {},
+    (m: { predictions: Predictions | null }) =>
+      useNetwork.setState({ predictions: m.predictions }),
   );
   return () => {
     closed = true;

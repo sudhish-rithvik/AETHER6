@@ -101,11 +101,11 @@ class TelemetryCollector:
         health_cfg = self.config.health
         noise = rng.normal(size=(2, n_bs))
         up = bs.mode != BSMode.FAILED
-        health = np.clip(bs.health + health_cfg.health_sensor_noise * noise[0], 0, 1)
+        health = np.clip(bs.sensed_health + health_cfg.health_sensor_noise * noise[0], 0, 1)
         temperature = (
             health_cfg.base_temperature_c
             + health_cfg.load_temperature_c * last.prb_utilisation
-            + health_cfg.fault_temperature_c * (1 - bs.health)
+            + health_cfg.fault_temperature_c * (1 - bs.sensed_health)
             + health_cfg.temperature_noise_c * noise[1]
         )
         prb_mhz = self.config.radio.prb_bandwidth_khz / 1e3

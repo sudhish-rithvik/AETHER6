@@ -1,6 +1,7 @@
 import type {
   Config,
   Coverage,
+  ModelReport,
   Preset,
   SavedScenario,
   SimulationEvent,
@@ -61,5 +62,6 @@ export const api = {
   saveScenario: (config: Config) => call("PUT", "/scenarios", config),
   deleteScenario: (id: number) => call("DELETE", `/scenarios/${id}`),
   validate: (config: unknown) => call<Config>("POST", "/scenarios/validate", config),
+  models: () => call<ModelReport | null>("GET", "/models"),
   runs: () => call<StoredRun[]>("GET", "/runs"),
 };

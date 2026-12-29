@@ -24,6 +24,7 @@ does not show.
 | `/ws/network` | `{simulation, base_stations, devices}`: the current state. `devices` holds one array per attribute |
 | `/ws/telemetry` | `{run_id, rows}`: network rows since the last message; a new connection receives the whole run first |
 | `/ws/events` | `{run_id, events}`: log entries, sent in the same way |
+| `/ws/predictions` | `{run_id, predictions}`: the latest predictions, or null (no models, or first minute of a run) |
 | `/ws/healing` | `{run_id, incidents, actions}`: all incidents whenever one changes, and new actions |
 
 A changed `run_id` means that a new run has replaced the old one.
@@ -36,6 +37,7 @@ Environment variables, all optional:
 |---|---|---|
 | `AETHER6_HOST`, `AETHER6_PORT` | `127.0.0.1`, `8000` | Where to listen |
 | `AETHER6_DATABASE` | `runs/aether6.db` | SQLite file |
+| `AETHER6_MODELS` | `models/default` | Trained prediction models |
 | `AETHER6_REFRESH_HZ` | `5` | Live updates per second (1 to 20) |
 | `AETHER6_KEPT_RUNS` | `20` | Older runs are deleted |
 | `AETHER6_ALLOWED_ORIGINS` | the development server | Web pages allowed to use the API |

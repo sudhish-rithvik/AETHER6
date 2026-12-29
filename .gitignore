@@ -21,3 +21,4 @@ reports/
 # Browser test output
 frontend/test-results/
 frontend/playwright-report/
+*.tsbuildinfo

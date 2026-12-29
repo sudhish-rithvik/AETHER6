@@ -6,8 +6,8 @@
 | 1 | Command-line network simulator | Done |
 | 2 | API, database and dashboard | Done |
 | 3 | Reactive self-healing baseline | Done: [results](self_healing.md) |
-| 4 | Datasets, failure and congestion prediction, anomaly detection | Next |
-| 5 | Digital twin | Isolated cloning is ready |
+| 4 | Datasets, failure and congestion prediction, anomaly detection | Done: [results](prediction.md) |
+| 5 | Digital twin | Next; isolated cloning is ready |
 | 6 | Risk-aware unified controller | |
 | 7 | Energy optimisation | Sleep, wake-up and the power model are ready |
 | 8 | Optional NVIDIA integrations | |
@@ -15,9 +15,14 @@
 | 10 | Benchmarks, statistics and manuscript material | |
 
 ## Carried forward from Phase 1
-- Phase 4: varied and partly hidden degradation patterns (see [limitations](limitations.md)).
 - Phase 5: mismatch between twin and simulator (the rest of specification scenario 8).
 - Phase 6: overload-induced failures, for real cascades.
+
+## Carried forward from Phase 4
+- Phase 6: the health sensor threshold must be a baseline wherever a controller uses predictions,
+  because no learned model beat it.
+- Phase 6: measure how predictions change once a controller acts on them.
+- Phase 10: repeat training with several seeds.
 
 ## Benchmark
 

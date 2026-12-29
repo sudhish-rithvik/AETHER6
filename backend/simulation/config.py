@@ -395,14 +395,24 @@ class FailureEvent(Event):
 
 
 class DegradationEvent(Event):
-    """Health falls linearly from 1 to 0 over time_to_failure_s, then the station fails.
+    """Health falls from 1 as 1 - (t / time_to_failure_s) ** shape; the station fails at
+    failure_health.
 
-    duration_s, if set, is the repair time counted from the start of the degradation.
+    With the defaults it falls in a straight line and fails after time_to_failure_s. duration_s, if
+    set, is the repair time counted from the start of the degradation.
     """
 
     type: Literal["bs_degradation"]
     target: str
     time_to_failure_s: float = Field(gt=0)
+    shape: float = Field(1.0, ge=0.2, le=5, description="Above 1: slow at first, then sudden")
+    failure_health: float = Field(0.0, ge=0, lt=1, description="Not visible in telemetry")
+    lowest_health: float = Field(
+        0.0, ge=0, le=1, description="Above failure_health: a fault that never becomes a failure"
+    )
+    sensor_visibility: float = Field(
+        1.0, ge=0, le=1, description="Share of the damage that the health sensors notice"
+    )
 
 
 class BackhaulEvent(Event):

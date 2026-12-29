@@ -3,9 +3,9 @@
 **Predict. Adapt. Heal.** A simulation-first research platform for self-healing, energy-aware
 wireless networks.
 
-> **Status: Phase 3 of 10.** What works today is the network simulator, a live dashboard and a
-> reactive self-healing controller with fixed thresholds. There is no AI model, digital twin or
-> energy optimiser yet; see the
+> **Status: Phase 4 of 10.** What works today is the network simulator, a live dashboard, a reactive
+> self-healing controller with fixed thresholds, and models that predict failures and load. No
+> controller uses the predictions yet, and there is no digital twin or energy optimiser; see the
 > [roadmap](docs/development_roadmap.md). All output is simulated. This is an exploratory,
 > 6G-oriented project, not a standards-compliant 6G network.
 
@@ -27,6 +27,7 @@ make run
 | `uv run aether6 run --config configs/scenarios/04_backhaul_failure.yaml --controller reactive` | Run with self-healing |
 | `uv run aether6 compare --config configs/scenarios/12_failure_during_sleep.yaml --seeds 8` | Compare controllers on the same seeds |
 | `uv run aether6 show-config --config configs/default.yaml` | Print every resolved setting |
+| `make models` | Simulate training data and train the prediction models (less than 10 minutes) |
 | `make test` / `make e2e` / `make lint` / `make benchmark` / `make clean` | Development tasks |
 
 ## Dashboard
@@ -63,6 +64,7 @@ A telemetry row stamped `t` covers the interval that ends at `t`.
 - [Architecture](docs/architecture.md) and design decisions
 - [Simulation models](docs/simulation_models.md): equations, parameters and sources
 - [Self-healing](docs/self_healing.md): the controller and measured results
+- [Prediction](docs/prediction.md): datasets, models and test results, including what did not work
 - [Limitations](docs/limitations.md): read this before using any number
 - [Research methodology](docs/research_methodology.md) and [novelty hypotheses](docs/novelty_hypotheses.md)
 - [NVIDIA integration](docs/nvidia_integration.md)

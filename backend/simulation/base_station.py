@@ -29,6 +29,7 @@ class BaseStations:
     resource_fraction: FloatArray  # share of PRBs a controller allows the station to use
     cell_offset_db: FloatArray  # handover bias
     health: FloatArray  # ground truth in [0, 1]; telemetry only exposes a noisy reading
+    sensed_health: FloatArray  # what an ideal, noise-free sensor would show
     backhaul_factor: FloatArray
     relay_via: IntArray  # neighbour that carries this station's backhaul traffic, or -1
     activity: FloatArray  # radiated fraction of transmit power during the last tick
@@ -65,6 +66,7 @@ class BaseStations:
             resource_fraction=np.ones(n),
             cell_offset_db=np.zeros(n),
             health=np.ones(n),
+            sensed_health=np.ones(n),
             backhaul_factor=np.ones(n),
             relay_via=np.full(n, -1, dtype=np.int64),
             activity=np.zeros(n),
