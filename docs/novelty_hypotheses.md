@@ -20,7 +20,7 @@ Found through OpenAlex. Only abstracts were read, so this list is incomplete and
 
 Eight combinations of {cell sleep, energy saving} with {failure, survivability, margin, cascade, risk,
 twin} in OpenAlex gave 125 titles, four of {adaptive horizon} with networks gave 119. All titles and the
-abstracts below were read, no full texts. Patents have not been searched.
+abstracts below were read, no full texts. For patents see the third pass.
 
 | Work | What its abstract describes | Difference to this project |
 |---|---|---|
@@ -33,6 +33,22 @@ abstracts below were read, no full texts. Patents have not been searched.
 No work was found that, during operation, simulates the failure of a further station before it lets one
 sleep. That is the absence of a hit in one database, not proof of novelty. Adaptive horizons are common in
 model predictive control of vehicles and robots; none was found for self-healing networks.
+
+## Third pass: patents (2026-12-30)
+
+Five web searches, mostly on Google Patents. The pages of the four patents below were read, partly as
+automatic summaries or translations. **This is a first look and does not replace a professional
+search.** Applications are published up to 18 months after filing, so recent ones cannot be found.
+
+| Patent | What it describes | Meaning for this project |
+|---|---|---|
+| Huawei, [US9301250B2](https://patents.google.com/patent/US9301250B2/en), priority 2010 | A cell that saves energy returns to normal when the cell covering for it fails | **Waking sleeping cells after a failure is not new** |
+| ZTE, [US8977325B2](https://patents.google.com/patent/US8977325B2/en), priority 2010 | A cell asks its neighbour before it sleeps; the neighbour may refuse, for example if it would be overloaded | Checks the normal case, not a failure |
+| Huawei, [US9730153B2](https://patents.google.com/patent/US9730153B2/en) and [CN105531963A](https://patents.google.com/patent/CN105531963A/en), priority 2013 | Chooses the cells to switch off under limits on capacity and on the area without coverage | Its "outage" is weak signal, not a broken station |
+| MediaTek, [CN117858121A](https://patents.google.com/patent/CN117858121A/en), priority 2022 | Cells switched off by traffic and share of renewable energy | No failures considered |
+
+None of the four estimates, before a cell sleeps, the damage of another station's later failure with and
+without that cell.
 
 ## Assessment
 

@@ -11,8 +11,8 @@ novelty and not a filing.**
   possible.
 - Who counts as an inventor is a legal question. The project was specified by its owner and written
   largely with an AI system, and offices treat contributions by AI differently. State this openly.
-- The prior-art search so far covers one literature database, mostly abstracts, and **no patents**. See
-  [novelty hypotheses](novelty_hypotheses.md).
+- The prior-art search so far covers one literature database, mostly abstracts, and a first look at
+  patents in which four were read. See [novelty hypotheses](novelty_hypotheses.md).
 
 ## The candidate
 
@@ -42,6 +42,7 @@ the sleeping station, made during operation.
 | Masoudi et al. 2022, [doi](https://doi.org/10.1109/TVT.2022.3206498) | A twin estimates the risk of sleep decisions | Risk of delay through traffic, not of a further failure |
 | Tian et al. 2020, [doi](https://doi.org/10.1109/ACCESS.2020.2997396) | Survivability together with energy | Backhaul, decided at planning time |
 | Zhang et al. 2026, [arXiv:2605.24662](https://arxiv.org/abs/2605.24662) | Actions tested and gated in a twin | Its abstract names no further failures |
+| Huawei, [US9301250B2](https://patents.google.com/patent/US9301250B2/en) | Wakes a sleeping cell when another fails: **step 5 is not new** | Does not ask before the sleep what a failure would do |
 | Ma et al. 2026, [doi](https://doi.org/10.1145/3842721.3849657) | Twin-based cell shutdown | Its abstract names quality limits, not failures |
 
 Checking that a system survives the loss of any one element ("N-1") is standard in power grids. A
