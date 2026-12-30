@@ -1,6 +1,6 @@
 # Protocol of the final benchmark
 
-Written before the final runs (2026-12-29). Changes after the first final run are listed at the end.
+Written before the final runs (2026-12-29). Changes are listed at the end, with their date.
 
 ## Questions and decision rules
 
@@ -18,7 +18,7 @@ the mean. Everything else is exploratory.
 
 | Plan in `configs/experiments/` | Cases | Controllers | Seeds |
 |---|---|---|---|
-| `final_random.yaml` | Random faults and demand, with and without overload shutdowns | All baselines, Aether6, two margins, DQN and PPO | 201 to 240 |
+| `final_random.yaml` | Random faults and demand, with and without overload shutdowns | All baselines, Aether6, two margins, DQN and PPO | 201 to 300 |
 | `final_scenarios.yaml` | 13 published scenarios | Baselines A to E, Aether6, 50 % margin | 201 to 210 |
 | `final_ablation.yaml` | As the first | Aether6 with one part taken out | 201 to 240 |
 | `final_mismatch.yaml` | The network follows a ray-traced map, the twin a formula | A, B, D, Aether6, 50 % margin | 201 to 220 |
@@ -28,7 +28,7 @@ by load alone, E the twin without uncertainty.
 
 ## Rules
 
-1. Nothing was tuned on seeds above 200. Tuning used 101 to 108, earlier reports 1 to 8, prediction
+1. Nothing was tuned on seeds above 200. Tuning used 101 to 116, earlier reports 1 to 8, prediction
    models 1000 and up, and learned policies 100 000 and up.
 2. All controllers meet the same traffic, movement, fading and faults on a seed. The unit of analysis
    is the seed: differences are formed per seed.
@@ -52,4 +52,19 @@ and `report.md`. An interrupted experiment continues when the command is repeate
 
 ## Changes
 
-None so far.
+**2026-12-30, before the first final run.** The trial run (seeds 101 to 108) gave the spread of the
+paired differences. The smallest true difference on `random` that a test at the 5 % level finds in 80 %
+of cases, without Holm's correction, which asks for more:
+
+| Difference of Aether6 | Spread between seeds | 40 seeds | 100 seeds | Seen in the trial |
+|---|---|---|---|---|
+| Quality, to the fixed rules (H1) | 0.81 points | 0.36 | 0.23 | +0.18 |
+| Quality, to the 50 % margin (H2) | 0.50 points | 0.22 | 0.14 | +0.27 |
+| Power, to the 50 % margin (H2) | 18 W | 8 W | 5 W | +4 W |
+| Power, to no control (H3) | 77 W | 34 W | 22 W | -40 W |
+
+- `final_random` therefore uses 100 seeds instead of 40. The hypotheses and decision rules are unchanged.
+  A true effect on H1 as small as in the trial would still be missed about 40 % of the time.
+- The learned policies were trained a second time because the first training failed
+  ([reinforcement learning](reinforcement_learning.md)). One policy per algorithm is chosen on seeds
+  101 to 116.

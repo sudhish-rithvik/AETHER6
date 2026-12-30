@@ -6,7 +6,7 @@ question: >-
 controllers: [none, reactive, predictive, energy, no-uncertainty, unified, aether6, margin-50, margin-25, dqn, ppo]
 proposed: aether6
 first_seed: 201
-seeds: 40
+seeds: 100
 cases:
   - {scenario: default.yaml, name: random, conditions: random}
   - {scenario: default.yaml, name: random_cascades, conditions: random, set: {overload: {enabled: true}}}

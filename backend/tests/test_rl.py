@@ -85,10 +85,14 @@ def test_environment_follows_the_gymnasium_rules():
     check_env(env, skip_render_check=True)
     first, _ = env.reset(seed=3)
     assert first["mask"].shape == (action_count(7),)
-    rewards = [env.step(0)[1] for _ in range(5)]
-    assert max(rewards) < 0
-    env.reset(seed=3)
-    assert rewards == [env.step(0)[1] for _ in range(5)]
+    # Doing nothing is exactly as good as no control, whatever happens in the scenario
+    assert [env.step(0)[1] for _ in range(5)] == [0.0] * 5
+    louder = [1 + i * len(KINDS) + KINDS.index("more_power") for i in range(3)]
+    rewards = []
+    for _ in range(2):
+        env.reset(seed=3)
+        rewards.append([env.step(a)[1] for a in louder])
+    assert rewards[0] == rewards[1] and all(rewards[0])
 
 
 @needs_rl

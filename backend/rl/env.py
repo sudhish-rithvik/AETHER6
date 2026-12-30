@@ -20,7 +20,11 @@ FIRST_SEED = 100_000  # training scenarios; far from the seeds used in experimen
 
 class NetworkEnv(gym.Env[dict[str, np.ndarray], int]):
     """One step is one decision and the 10 s that follow. The reward is the objective of the
-    unified controller, relative to a network that meets every target at no cost, divided by 100.
+    unified controller minus what the same scenario yields without control, in units of 10 points.
+
+    Faults, traffic and movement do not depend on the actions, so the subtraction leaves the best
+    policy unchanged. It removes the difference between easy and hard scenarios, which is many
+    times larger than the effect of one command.
     """
 
     metadata: dict[str, Any] = {"render_modes": []}  # noqa: RUF012  # defined so by Gymnasium
@@ -35,7 +39,6 @@ class NetworkEnv(gym.Env[dict[str, np.ndarray], int]):
             }
         )
         self.action_space = gym.spaces.Discrete(action_count(n))
-        self.best = 100 * (self.weights.quality + self.weights.critical + self.weights.coverage)
 
     def reset(
         self, *, seed: int | None = None, options: dict[str, Any] | None = None
@@ -43,26 +46,33 @@ class NetworkEnv(gym.Env[dict[str, np.ndarray], int]):
         super().reset(seed=seed)
         config = random_conditions(self.base, FIRST_SEED + int(self.np_random.integers(2**31)))
         self.loop = ControlLoop(SimulationEngine(config))
+        self.untouched = SimulationEngine(config)
         self.encoder = Encoder(config)
         self._advance()
         return self._view(), {}
 
     def step(self, action: int) -> tuple[dict[str, np.ndarray], float, bool, bool, dict[str, Any]]:
         self.loop.perform(self.encoder.actions(int(action)))
-        reward = (self._advance() - self.best) / 100
+        reward = self._advance()
         if action:
-            reward -= self.weights.command / 100
+            reward -= self.weights.command
         # The end of a run is only a time limit, not a final state
-        return self._view(), reward, False, self.loop.engine.finished, {}
+        return self._view(), reward / 10, False, self.loop.engine.finished, {}
 
     def _advance(self) -> float:
         rows: list[Any] = []
+        plain: list[Any] = []
         while len(rows) < INTERVAL_S and not self.loop.engine.finished:
-            sample = self.loop.step()
-            if sample is not None:
+            sample, other = self.loop.step(), self.untouched.step()
+            if sample is not None and other is not None:
                 self.encoder.update(observation(sample))
                 rows.append(sample.network)
-        return score({k: [r[k][0] for r in rows] for k in rows[0]}, self.weights)
+                plain.append(other.network)
+        ours, theirs = (
+            score({k: [r[k][0] for r in part] for k in part[0]}, self.weights)
+            for part in (rows, plain)
+        )
+        return ours - theirs
 
     def _view(self) -> dict[str, np.ndarray]:
         view = self.encoder.view()

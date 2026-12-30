@@ -47,6 +47,7 @@ class PPO:
     clip: float = 0.2
     gae: float = 0.9
     entropy: float = 0.01
+    restraint: float = 5.0  # head start of "do nothing" in the logits, so it is chosen ~85 %
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,7 @@ class DQN:
     warmup: int = 4_000
     explore: float = 0.5  # share of the training over which random actions fade out
     least_random: float = 0.05
+    idle: float = 0.8  # share of "do nothing" among the random actions
     updates: int = 4  # per round of all environments
     target_rate: float = 0.005
 
@@ -136,6 +138,7 @@ Report = Callable[[int, list[float]], None]
 
 def ppo(worlds: _Worlds, near: np.ndarray, s: Settings, h: PPO, report: Report) -> Network:
     actor, critic = Network(near, s.hidden), Network(near, s.hidden, value=True)
+    nn.init.constant_(actor.nothing.bias, h.restraint)
     parameters = [*actor.parameters(), *critic.parameters()]
     optimiser = torch.optim.Adam(parameters, h.lr)
     rounds = s.steps // (s.envs * h.rollout)
@@ -196,6 +199,7 @@ def dqn(worlds: _Worlds, near: np.ndarray, s: Settings, h: DQN, report: Report) 
         with torch.no_grad():
             greedy = _masked(net(now["stations"]), now["mask"]).argmax(-1)
         anything = torch.multinomial(now["mask"].float(), 1).squeeze(-1)
+        anything = torch.where(torch.rand(s.envs) < h.idle, 0, anything)
         action = torch.where(torch.rand(s.envs) < random, anything, greedy)
         after, reward, _ = worlds.step(action)
         row = {**now, "action": action, "reward": reward, "next": after["stations"],
