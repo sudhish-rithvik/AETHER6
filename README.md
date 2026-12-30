@@ -29,6 +29,7 @@ make run
 | `uv run aether6 compare --config configs/scenarios/12_failure_during_sleep.yaml --seeds 8` | Compare controllers on the same seeds |
 | `uv run aether6 show-config --config configs/default.yaml` | Print every resolved setting |
 | `uv run aether6 experiment configs/experiments/smoke.yaml` | Run a planned experiment and write its report; also on the Experiments page |
+| `uv run aether6 horizon` / `shift` | Test an adaptive look-ahead, and the predictions while a controller acts |
 | `uv run aether6 twin-accuracy` | Measure how well the digital twin foresees the effect of actions |
 | `uv run aether6 ray-trace` / `export-usd` / `compute` | Optional [NVIDIA and compute tools](docs/nvidia_integration.md) |
 | `make models` | Simulate training data and train the prediction models (less than 10 minutes) |

@@ -1,1 +1,1 @@
-"""Controllers that act on the network. Phase 3 provides the reactive baseline."""
+"""Controllers that act on the network: fixed rules, energy saving, and the unified controller."""

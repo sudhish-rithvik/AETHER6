@@ -1,1 +1,1 @@
-"""Paired comparison of controllers. The full benchmark and ablations follow in Phase 10."""
+"""Planned benchmarks, their statistics and reports, and single studies."""

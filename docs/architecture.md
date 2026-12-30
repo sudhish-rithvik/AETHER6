@@ -1,6 +1,6 @@
 # Architecture
 
-## Target
+## The loop
 
 ```text
 Simulator -> Telemetry -> Digital twin -> Prediction -> Candidate actions
@@ -9,9 +9,10 @@ Simulator -> Telemetry -> Digital twin -> Prediction -> Candidate actions
 Verification <- Execution <- Decision <- Risk and confidence <- Counterfactual evaluation
 ```
 
-The simulator and telemetry exist, and a reactive controller closes the loop without the steps in
-between. The packages for the others contain a docstring that
-names their phase, and no code.
+The unified controller goes through all of these steps. The baselines skip some: the fixed rules go
+from telemetry straight to execution. "Prediction" in the controller is the twin itself and the failure
+rate seen at each health reading; the learned models are shown on the dashboard only, because none did
+better.
 
 ## Simulator (`backend/simulation`)
 
@@ -60,6 +61,22 @@ Owns a digital twin, tries its options there and scores them (`risk.py`). It imp
 of them alike. See [unified controller](unified_controller.md). `variants.py` names the baselines and
 the versions with one part removed.
 
+## Reinforcement learning (`backend/rl`)
+
+`env` wraps the simulator as a Gymnasium environment, `train` contains DQN and PPO, and `policy` runs a
+trained network with NumPy alone, as one more `Controller`. `encoding` defines what a policy sees and
+does, for training and use alike. See [reinforcement learning](reinforcement_learning.md).
+
+## Benchmark (`backend/experiments`)
+
+`benchmark` runs a plan from `configs/experiments` in parallel processes, `statistics` pairs the runs by
+seed, and `report` and `figures` write the result. `horizon`, `shift` and `twin_accuracy` are single
+studies. See the [protocol](experiment_protocol.md).
+
+## Integrations (`backend/integrations`)
+
+Optional, and never imported by the core. See [NVIDIA integration](nvidia_integration.md).
+
 ## Server (`backend/app`)
 
 `service` runs one simulation in a background thread and is the only code that touches its engine;
@@ -101,6 +118,7 @@ page shows a feature that does not exist yet.
 | 21 | Overload failures exist in the simulator, but only on request, and the twin does not know the rule | Cascades need a cause. Giving the twin the exact rule would flatter it |
 | 22 | The fixed rules are always one of the options, and take over when the twin is out of step | The controller then has a sound default instead of doing nothing |
 | 23 | Experiments write one line per finished run to a file, and the database only keeps an index | An interruption costs one run, and the server and the command line share one format |
+| 24 | The reward for learned policies is the difference to the same scenario without control | The first training used the plain objective. Its variation between scenarios was far larger than the effect of a command, and the policies did worse than nothing |
 
 Decisions 8 and 9 were changed after inspecting results; the earlier values are recorded here
 because they affect comparability.
