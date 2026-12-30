@@ -20,7 +20,7 @@ from backend.rl.policy import FOLDER
 from backend.simulation.config import AnyEvent, SimulationConfig, load_config
 from backend.simulation.engine import SimulationEngine
 
-from ..database import RunRow, ScenarioRow, TelemetryRow, TwinEvaluationRow
+from ..database import AnomalyRow, RunRow, ScenarioRow, TelemetryRow, TwinEvaluationRow
 from ..experiments import Experiments, Unknown
 from ..service import SimulationService, clean, records
 
@@ -200,13 +200,25 @@ def healing_rollback(request: Request, body: DecisionRequest) -> dict[str, Any]:
 # --- prediction ---------------------------------------------------------------------------------
 
 
-@router.get("/predictions", tags=["prediction"])
+@router.get("/predictions", tags=["prediction"], include_in_schema=False)  # earlier address
+@router.get("/ai/predictions", tags=["prediction"])
 def predictions(request: Request) -> dict[str, Any] | None:
     """Null without trained models, and during the first minute of a run."""
     return _service(request).predictions()
 
 
-@router.get("/models", tags=["prediction"])
+@router.get("/ai/anomalies", tags=["prediction"])
+def anomalies(request: Request, run_id: str | None = None) -> list[dict[str, Any]]:
+    """Unusual stations of a run (default: the current one), at most one entry each 10 s."""
+    run = run_id or _service(request).run_id
+    with request.app.state.database.session() as session:
+        rows = session.scalars(select(AnomalyRow).where(AnomalyRow.run_id == run))
+        return [{"time_s": r.time_s, "station": r.station, "score": r.score} for r in rows]
+
+
+@router.get("/models", tags=["prediction"], include_in_schema=False)  # earlier address
+@router.get("/ai/models", tags=["prediction"])
+@router.get("/ai/evaluation", tags=["prediction"])
 def models(request: Request) -> dict[str, Any] | None:
     """Test results of the trained models; null if none have been trained."""
     path = request.app.state.settings.models / "report.json"

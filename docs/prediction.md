@@ -57,7 +57,7 @@ last 60 s.
   came without warning and nothing found them.
 - The likely reason for the tie: what separates harmless from fatal wear is the hidden health level,
   and no input reveals it. All methods see that a station is worn and none can know when it will fail.
-- The dashboard uses gradient boosting. It had the best validation score of the models that need no
+- The dashboard shows gradient boosting; the controllers use the health sensor. It had the best validation score of the models that need no
   PyTorch (0.265, against 0.255 for the threshold), a margin too small to mean anything.
 - Probabilities are calibrated with isotonic regression; the calibration error is about 0.002. With
   events this rare, a small error is easy to reach.
@@ -104,7 +104,8 @@ input, since a cut link would then be trivial to spot.
 - The runs had no controller. Once a controller acts on predictions it changes the data, and the
   models may get worse; this has to be measured when the controllers use them.
 - One training seed. The spread between seeds has not been measured.
-- Predictions are not stored in the database.
+- The dashboard stores predictions and anomalies at most every 10 simulated seconds, and only while
+  somebody looks at them. Training runs on the command line, not through the API.
 
 ## Files
 

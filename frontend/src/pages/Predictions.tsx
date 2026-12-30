@@ -154,7 +154,7 @@ export default function Predictions() {
   }
   return (
     <>
-      <PageTitle note="Models trained on simulated runs. No controller acts on them yet.">
+      <PageTitle note="Models trained on simulated runs. The controllers use the health sensor instead, because no model did better.">
         Predictions
       </PageTitle>
       <div className="grid gap-4">

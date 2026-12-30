@@ -27,12 +27,14 @@ from backend.simulation.telemetry import Table, TelemetrySample
 
 from .database import (
     ActionRow,
+    AnomalyRow,
     BaseStationRow,
     Database,
     DecisionRow,
     DeviceRow,
     EventRow,
     IncidentRow,
+    PredictionRow,
     RunRow,
     TelemetryRow,
     TwinEvaluationRow,
@@ -41,6 +43,7 @@ from .database import (
 Status = Literal["idle", "ready", "running", "paused", "stopped", "finished", "error"]
 HISTORY = 3600
 BATCH = 30
+STORE_PREDICTIONS_EVERY_S = 10.0  # simulated time
 FORECAST_EVERY_S = 1.0  # real time between two forecasts of the live twin
 
 
@@ -84,6 +87,7 @@ class SimulationService:
         self._forecast_at = 0.0  # real time of the last forecast
         self._predicting = threading.Lock()
         self._predicted: tuple[tuple[str, float], dict[str, Any]] | None = None
+        self._stored: tuple[str, float] = ("", 0.0)  # the last predictions in the database
         self.database = database
         self.kept_runs = kept_runs
         self.max_links = max_links
@@ -412,7 +416,23 @@ class SimulationService:
             if self._predicted is None or self._predicted[0] != key:
                 result = self.predictor.predict_from(window, table)
                 self._predicted = key, self._prediction_view(self.predictor, result, table)
+                last_run, last_s = self._stored
+                if run_id != last_run or key[1] - last_s >= STORE_PREDICTIONS_EVERY_S:
+                    self._stored = key
+                    self._store_predictions(run_id, self._predicted[1])
             return self._predicted[1]
+
+    def _store_predictions(self, run_id: str, view: dict[str, Any]) -> None:
+        with self.database.session.begin() as session:
+            if session.get(RunRow, run_id) is None:  # deleted meanwhile
+                return
+            session.add(PredictionRow(run_id=run_id, time_s=view["time_s"], result=view))
+            session.add_all(
+                AnomalyRow(run_id=run_id, time_s=view["time_s"], station=s["base_station_id"],
+                           score=s["anomaly"])
+                for s in view["stations"]
+                if s["anomaly"] is not None and s["anomaly"] > 1
+            )  # fmt: skip
 
     @staticmethod
     def _prediction_view(predictor: Predictor, result: Prediction, table: Table) -> dict[str, Any]:

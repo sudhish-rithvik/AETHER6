@@ -140,6 +140,27 @@ class TwinEvaluationRow(Base):
     result: Mapped[dict[str, Any]]
 
 
+class PredictionRow(Base):
+    """What the models predicted for every station at one time."""
+
+    __tablename__ = "predictions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = _run_key()
+    time_s: Mapped[float]
+    result: Mapped[dict[str, Any]]
+
+
+class AnomalyRow(Base):
+    """A station that looked more unusual than 99 % of normal operation (score above 1)."""
+
+    __tablename__ = "anomalies"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = _run_key()
+    time_s: Mapped[float]
+    station: Mapped[str]
+    score: Mapped[float]
+
+
 class ExperimentRow(Base):
     __tablename__ = "experiments"
     id: Mapped[int] = mapped_column(primary_key=True)

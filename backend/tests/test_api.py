@@ -6,16 +6,18 @@ import sqlite3
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from starlette.websockets import WebSocketDisconnect
 
-from backend.app.database import ActionRow, Database, IncidentRow, RunRow
+from backend.app.database import ActionRow, Database, IncidentRow, PredictionRow, RunRow
 from backend.app.main import create_app
 from backend.app.settings import Settings
+from backend.intelligence.registry import Prediction
 
 from .conftest import make_config
 
@@ -258,3 +260,36 @@ def test_old_runs_are_pruned(client: TestClient) -> None:
     stored = {r["id"] for r in client.get("/api/runs").json()}
     assert len(stored) == 3
     assert ids[-1] in stored
+
+
+class FakePredictor:
+    """Finds station 2 unusual, always."""
+
+    settings: ClassVar[dict[str, Any]] = {"failure_horizon_s": 60}
+    threshold = 0.1
+
+    def reset(self) -> None: ...
+
+    def observe(self, table: Any) -> None: ...
+
+    def window(self) -> tuple[Any, Any]:
+        return (), ()
+
+    def predict_from(self, _: Any, table: Any) -> Prediction:
+        n = len(table["state"])
+        score = np.where(np.arange(n) == 1, 1.5, 0.2)
+        loads = np.full((n, 3), 0.5)
+        return Prediction(float(table["timestamp_s"][0]), np.zeros(n), loads, loads, score)
+
+
+def test_predictions_and_anomalies_are_stored(client: TestClient) -> None:
+    client.app.state.service.predictor = FakePredictor()  # type: ignore[attr-defined]
+    run = load(client)
+    assert client.get("/api/ai/anomalies").json() == []
+    run_to_end(client)
+    for _ in range(3):  # the same moment is stored once
+        assert client.get("/api/ai/predictions").json()["data_kind"] == "predicted"
+    [found] = client.get(f"/api/ai/anomalies?run_id={run['run_id']}").json()
+    assert found == {"time_s": 60, "station": "BS-002", "score": 1.5}
+    with client.app.state.database.session() as session:  # type: ignore[attr-defined]
+        assert len(list(session.scalars(select(PredictionRow)))) == 1
