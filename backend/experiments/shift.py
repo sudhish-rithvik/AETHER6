@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 from sklearn.metrics import average_precision_score
+from threadpoolctl import threadpool_limits
 
 from backend.controllers.variants import build
 from backend.intelligence.datasets import random_scenario, simulate, to_run
@@ -75,7 +76,10 @@ def study(
     names = ["none", *(c for c in controllers if c != "none")]
     numbers = range(FIRST_SEED, FIRST_SEED + seeds)
     work = [(base, name, seed, folder) for name in names for seed in numbers]
-    with ProcessPoolExecutor(jobs or max((os.cpu_count() or 2) - 2, 1)) as pool:
+    # One thread for each process; otherwise they get in each other's way
+    with ProcessPoolExecutor(
+        jobs or max((os.cpu_count() or 2) - 2, 1), initializer=threadpool_limits, initargs=(1,)
+    ) as pool:
         results = list(pool.map(run_one, work))
     by = {(r["controller"], r["seed"]): r for r in results}
     report: dict[str, Any] = {}

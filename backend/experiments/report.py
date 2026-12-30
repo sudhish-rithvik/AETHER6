@@ -20,7 +20,8 @@ LABELS = {
     "no-prediction": "without prediction", "no-verification": "without verification",
     "no-loss": "without data loss in the score",
     "margin-70": "70 % load limit only", "margin-50": "50 % margin", "margin-35": "35 % margin",
-    "margin-25": "25 % margin", "margin-15": "15 % margin", "dqn": "DQN", "ppo": "PPO",
+    "margin-25": "25 % margin", "margin-15": "15 % margin",
+    "placeholder": "Placeholder (untrained)", "dqn": "DQN", "ppo": "PPO",
 }  # fmt: skip
 MAIN = ("quality", "critical", "loss", "latency", "power", "recovery", "critical_violation",
         "trips", "commands")  # fmt: skip

@@ -57,8 +57,9 @@ last 60 s.
   came without warning and nothing found them.
 - The likely reason for the tie: what separates harmless from fatal wear is the hidden health level,
   and no input reveals it. All methods see that a station is worn and none can know when it will fail.
-- The dashboard shows gradient boosting; the controllers use the health sensor. It had the best validation score of the models that need no
-  PyTorch (0.265, against 0.255 for the threshold), a margin too small to mean anything.
+- The dashboard shows gradient boosting; the controllers use the health sensor. Gradient boosting had the
+  best validation score of the models that need no PyTorch (0.265, against 0.255 for the threshold), a
+  margin too small to mean anything.
 - Probabilities are calibrated with isotonic regression; the calibration error is about 0.002. With
   events this rare, a small error is easy to reach.
 - A median warning above 60 s is possible because an alarm may start before the last minute.
@@ -98,11 +99,28 @@ samples exceed it.
 within 250 m of the source, and many of those are hardly affected. The link capacity is not an
 input, since a cut link would then be trivial to spot.
 
+## With a controller in the loop
+
+The models learned from networks that nobody controls. `aether6 shift` gives them the same 50 new
+scenarios (600 s, seeds 2000 to 2049) with and without a controller. In brackets: 95 % confidence interval of
+the paired difference to no control.
+
+| Controller | Failure, PR area | Load error 10 s ahead | 30 s | 60 s | Last value, 30 s |
+|---|---|---|---|---|---|
+| None | 0.251 | 0.104 | 0.135 | 0.170 | 0.149 |
+| Fixed rules | 0.249 | 0.113 [+0.007, +0.013] | 0.147 [+0.009, +0.016] | 0.179 [+0.006, +0.013] | 0.163 |
+| Aether6 | 0.285 | 0.126 [+0.018, +0.026] | 0.166 [+0.025, +0.036] | 0.202 [+0.024, +0.040] | 0.182 |
+
+**Load forecasts get worse once a controller acts**, by 23 % at 30 s under Aether6. Controlled load is also
+harder to foresee as such: the error of the last value rises by as much, and the model keeps its lead of
+about 9 %. Failure prediction shows no loss, but its differences have no interval here. Aether6 is not
+affected, because it does not use these models.
+
 ## Limits
 - One network layout with seven stations, and faults from the generator above. Other layouts or
   fault types are untested.
-- The runs had no controller. Once a controller acts on predictions it changes the data, and the
-  models may get worse; this has to be measured when the controllers use them.
+- The models were trained on runs without a controller, and their load forecasts get worse with one; see
+  above. Training on controlled runs has not been tried.
 - One training seed. The spread between seeds has not been measured.
 - The dashboard stores predictions and anomalies at most every 10 simulated seconds, and only while
   somebody looks at them. Training runs on the command line, not through the API.

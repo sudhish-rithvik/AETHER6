@@ -1,5 +1,9 @@
 # Limitations
 
+- **The final benchmark has not been run.** [Results](results.md) rest on 8 seeds per scenario.
+- **There is no trained learned policy.** `placeholder` does nothing.
+- [Expected benchmarks](expected_benchmarks.md) are targets, not results.
+
 Everything here is simulated and nothing has been calibrated against a real network. Relative
 comparisons under identical conditions are the intended use; absolute values are not predictions.
 

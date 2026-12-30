@@ -1,5 +1,9 @@
 # Protocol of the final benchmark
 
+**Status: not run.** The project was wrapped up on 2026-12-30 before the final runs. The plans are ready;
+[expected benchmarks](expected_benchmarks.md) has the targets and [measured results](results.md) what
+exists so far.
+
 Written before the final runs (2026-12-29). Changes are listed at the end, with their date.
 
 ## Questions and decision rules
@@ -18,7 +22,7 @@ the mean. Everything else is exploratory.
 
 | Plan in `configs/experiments/` | Cases | Controllers | Seeds |
 |---|---|---|---|
-| `final_random.yaml` | Random faults and demand, with and without overload shutdowns | All baselines, Aether6, two margins, DQN and PPO | 201 to 300 |
+| `final_random.yaml` | Random faults and demand, with and without overload shutdowns | All baselines, Aether6, two margins, DQN and PPO once they are trained | 201 to 300 |
 | `final_scenarios.yaml` | 13 published scenarios | Baselines A to E, Aether6, 50 % margin | 201 to 210 |
 | `final_ablation.yaml` | As the first | Aether6 with one part taken out | 201 to 240 |
 | `final_mismatch.yaml` | The network follows a ray-traced map, the twin a formula | A, B, D, Aether6, 50 % margin | 201 to 220 |
@@ -43,9 +47,13 @@ by load alone, E the twin without uncertainty.
 
 ```bash
 uv sync --all-extras
-uv run aether6 train-rl --config configs/default.yaml --duration 500 --algorithm ppo   # and dqn
-uv run aether6 experiment configs/experiments/final_random.yaml
+uv run --no-sync aether6 experiment configs/experiments/final_random.yaml
 ```
+
+For the learned policies, [train them](reinforcement_learning.md#training-it-later) first and replace
+`placeholder` in `final_random.yaml` with `dqn, ppo`. In the trial a run took about 4 s with eight at a time,
+so `final_random` (2000 runs with the placeholder) should take two to three hours and the others less than
+two hours together. This is an estimate.
 
 Each plan writes `reports/<name>/` with `plan.json`, one line per run in `runs.jsonl`, tables, figures
 and `report.md`. An interrupted experiment continues when the command is repeated.
@@ -65,6 +73,6 @@ of cases, without Holm's correction, which asks for more:
 
 - `final_random` therefore uses 100 seeds instead of 40. The hypotheses and decision rules are unchanged.
   A true effect on H1 as small as in the trial would still be missed about 40 % of the time.
-- The learned policies were trained a second time because the first training failed
-  ([reinforcement learning](reinforcement_learning.md)). One policy per algorithm is chosen on seeds
-  101 to 116.
+- The first training of the learned policies [failed](reinforcement_learning.md) and the second was
+  stopped. `final_random` therefore names the untrained `placeholder` instead of DQN and PPO. When policies
+  are trained, one per algorithm is to be chosen on seeds 101 to 116.

@@ -51,8 +51,8 @@ reviewer may call its transfer to sleeping cells obvious.
 ## Evidence
 
 **Unfavourable so far.** On three scenarios with eight seeds each, the method was not better than a
-fixed margin of 50 % ([energy saving](energy.md)). The [final benchmark](experiment_protocol.md) tests it
-under random faults as hypothesis H2.
+fixed margin of 50 % ([energy saving](energy.md)). A [trial](results.md) with eight random scenarios did not settle it
+either. The [final benchmark](experiment_protocol.md) would test it as hypothesis H2 but has not been run.
 
 ## Open questions for the professional
 

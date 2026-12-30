@@ -32,7 +32,7 @@ make serve        # dashboard at http://127.0.0.1:8000
 `uv run --no-sync`, or install all of them.
 
 Not included in the download, because they can be made again: prediction models (`make models`, less
-than 10 minutes), learned policies (`aether6 train-rl`, about 25 minutes each) and ray-traced maps
+than 10 minutes), learned policies (`aether6 train-rl`, about an hour) and ray-traced maps
 (`aether6 ray-trace`, seconds). Everything else works without them.
 
 Server settings are listed in [`.env.example`](../.env.example).

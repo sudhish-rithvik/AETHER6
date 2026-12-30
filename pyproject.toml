@@ -65,7 +65,7 @@ warn_unused_ignores = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "sklearn.*", "skops.*", "pyarrow.*", "matplotlib.*"]
+module = ["scipy.*", "sklearn.*", "threadpoolctl.*", "skops.*", "pyarrow.*", "matplotlib.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]  # reading their types takes mypy ten minutes

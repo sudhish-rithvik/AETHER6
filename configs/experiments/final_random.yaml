@@ -1,9 +1,11 @@
 # Main experiment, see docs/experiment_protocol.md. Faults and demand are drawn anew for each seed.
+# NOT RUN YET. `placeholder` is an untrained stand-in that does nothing. Replace it with `dqn, ppo`
+# after training them, or its line will only repeat "no control".
 name: final_random
 question: >-
   Does Aether6 keep more devices satisfied than the baselines under random faults and demand, and
   does checking for further failures save more energy than a fixed margin at equal quality?
-controllers: [none, reactive, predictive, energy, no-uncertainty, unified, aether6, margin-50, margin-25, dqn, ppo]
+controllers: [none, reactive, predictive, energy, no-uncertainty, unified, aether6, margin-50, margin-25, placeholder]
 proposed: aether6
 first_seed: 201
 seeds: 100

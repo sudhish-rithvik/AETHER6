@@ -75,6 +75,20 @@ def test_a_saved_policy_controls_a_run(tmp_path):
         Policy.load(tmp_path / "missing.npz")
 
 
+def test_the_placeholder_does_nothing_and_says_what_it_is():
+    from backend.controllers.variants import build
+    from backend.experiments.report import LABELS
+
+    config = make_config(duration_s=60)
+    controller = build("placeholder", config)
+    assert controller.policy.algorithm == "placeholder"
+    loop = ControlLoop(SimulationEngine(config), controller)
+    while not loop.engine.finished:
+        loop.step()
+    assert loop.actions == []
+    assert "untrained" in LABELS["placeholder"]
+
+
 @needs_rl
 def test_environment_follows_the_gymnasium_rules():
     from gymnasium.utils.env_checker import check_env

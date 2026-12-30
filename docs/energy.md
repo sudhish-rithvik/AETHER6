@@ -65,7 +65,8 @@ load alone. In brackets: 95 % confidence interval of the paired difference.
 - **Simulating failures was not better than a fixed margin.** Quality differs from the 50 % margin by
   +0.18 [-0.01, +0.37], -0.06 [-0.36, +0.24] and -0.02 [-0.10, +0.06] points, and power is higher by
   39, 6 and 10 W. On the tuning seeds it had looked better. The [hypothesis](novelty_hypotheses.md)
-  that this check pays off is **not supported so far**. Phase 10 tests it under many random faults.
+  that this check pays off is **not supported so far**. A [trial](results.md) under random
+  faults did not settle it, and the final benchmark that should has not been run.
 
 With data loss in the score, the controller now loses less data than in
 [Phase 6](unified_controller.md): in scenario 12 it is 1.91 points above the fixed rules

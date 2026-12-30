@@ -32,7 +32,8 @@ UNIFIED: dict[str, UnifiedSettings] = {
 }
 VARIANTS = ("predictive", *UNIFIED)
 LEARNED = ("dqn", "ppo")  # need a policy trained with `aether6 train-rl`
-ALL = (*CONTROLLERS, *VARIANTS, *LEARNED)
+PLACEHOLDER = "placeholder"  # stands in for a learned policy; untrained, does nothing
+ALL = (*CONTROLLERS, *VARIANTS, PLACEHOLDER, *LEARNED)
 
 
 def build(name: str, config: SimulationConfig) -> Controller | None:
@@ -49,4 +50,8 @@ def build(name: str, config: SimulationConfig) -> Controller | None:
         from backend.rl.policy import LearnedController
 
         return LearnedController(config, name)
+    if name == PLACEHOLDER:
+        from backend.rl.policy import LearnedController, placeholder
+
+        return LearnedController(config, name, placeholder())
     return make_controller(name, config)

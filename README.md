@@ -3,11 +3,12 @@
 **Predict. Adapt. Heal.** A simulation-first research platform for self-healing, energy-aware
 wireless networks.
 
-> **Status: Phase 8 of 10.** What works today: the network simulator, a live dashboard, models that
-> predict failures and load, a digital twin, a self-healing controller that tries its actions in the
-> twin and undoes them if they do not help, energy saving, and optional ray tracing with NVIDIA
-> Sionna. Still to come: reinforcement learning and the final benchmark; see the
-> [roadmap](docs/development_roadmap.md). All output is simulated. This is an exploratory,
+> **Status (2026-12-30): usable, with two parts open.** What works: the network simulator, a live
+> dashboard, models that predict failures and load, a digital twin, a self-healing controller that tries
+> its actions in the twin and undoes them if they do not help, energy saving, planned experiments with
+> statistics, and optional ray tracing with NVIDIA Sionna. **Open:** the learned policy is an untrained
+> [placeholder](docs/reinforcement_learning.md#placeholder), and the final benchmark has not been run. How
+> to continue is in the [roadmap](docs/development_roadmap.md#picking-it-up-again). All output is simulated. This is an exploratory,
 > 6G-oriented project, not a standards-compliant 6G network.
 
 ## Quick start
@@ -34,6 +35,19 @@ make run
 | `uv run aether6 ray-trace` / `export-usd` / `compute` | Optional [NVIDIA and compute tools](docs/nvidia_integration.md) |
 | `make models` | Simulate training data and train the prediction models (less than 10 minutes) |
 | `make test` / `make e2e` / `make lint` / `make benchmark` / `make clean` | Development tasks |
+
+## Results so far
+
+Measured in simulation, eight seeds each; details and intervals are in [measured results](docs/results.md).
+
+- Under heavy stress the controller gets 3 to 4 points more devices to their quality target than fixed
+  rules, but loses 1 to 2 points more data.
+- On a quiet night it uses 21 % less power, for 0.05 points of quality.
+- In ordinary random conditions no clear advantage over the fixed rules has been shown.
+- The project's most original idea, simulating a further failure before a station may sleep, was not better
+  than a fixed margin of spare capacity.
+
+The [expected benchmarks](docs/expected_benchmarks.md) are targets for a later run, **not results**.
 
 ## Dashboard
 
@@ -74,9 +88,12 @@ A telemetry row stamped `t` covers the interval that ends at `t`.
 - [NVIDIA and compute integration](docs/nvidia_integration.md)
 - [Unified controller](docs/unified_controller.md): how it decides, results against the fixed rules
 - [Digital twin](docs/digital_twin.md): what it may know, how it checks itself, measured accuracy
+- [Measured results](docs/results.md) and, separately, [expected benchmarks](docs/expected_benchmarks.md)
+- [Reinforcement learning](docs/reinforcement_learning.md): a failed training, its cause, and the placeholder
 - [Invention disclosure](docs/invention_disclosure.md): a working draft with open questions
 - [Installation](docs/installation.md) and [contributing](CONTRIBUTING.md)
-- [Protocol of the final benchmark](docs/experiment_protocol.md)
+- [Protocol of the final benchmark](docs/experiment_protocol.md), which has not been run
+- [API reference](docs/api_reference.md) and [roadmap](docs/development_roadmap.md)
 - [Limitations](docs/limitations.md): read this before using any number
 - [Research methodology](docs/research_methodology.md) and [novelty hypotheses](docs/novelty_hypotheses.md)
 

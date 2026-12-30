@@ -50,6 +50,23 @@ class Policy:
         return cls(values, str(values.pop("algorithm")))
 
 
+def placeholder(hidden: int = 8) -> Policy:
+    """NOT a trained model. All weights are zero, so that it always prefers to do nothing.
+
+    It keeps the place of a trained policy, so that everything around it can be used and tested. Its
+    results are those of no control and say nothing about reinforcement learning.
+    """
+    f, k = len(FEATURES), len(KINDS)
+    shapes = {"first": (hidden, f), "second": (hidden, 3 * hidden), "nothing": (1, hidden),
+              "actions": (k, hidden)}  # fmt: skip
+    weights: dict[str, FloatArray] = {
+        f"{name}.weight": np.zeros(shape) for name, shape in shapes.items()
+    }
+    weights |= {f"{name}.bias": np.zeros(shape[0]) for name, shape in shapes.items()}
+    weights["nothing.bias"][:] = 1.0
+    return Policy(weights, "placeholder")
+
+
 class LearnedController:
     """Greedy use of a trained policy, one action per interval. It keeps no incidents."""
 
