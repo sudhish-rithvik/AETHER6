@@ -61,7 +61,7 @@ published. Presenting either as the main novelty is unlikely to survive review.
 | 16.2 Counterfactual verification of actions | Published in several forms |
 | 16.3 Preventing secondary failures caused by the recovery itself | No close match for the sleeping case, but the effect was not better than a fixed margin so far ([energy saving](energy.md)) |
 | 16.4 Joint energy and reliability control | Matched in parts by Masoudi et al. and Tian et al.; the interaction with 16.3 looks open |
-| 16.5 Adaptive prediction horizon | Known from model predictive control; tested by `aether6 horizon` |
+| 16.5 Adaptive prediction horizon | Known from model predictive control, and [no benefit found here](digital_twin.md#should-the-horizon-adapt-to-the-situation) |
 | 16.6 Closed-loop validation of interventions | Partly matched |
 
 ## Suggested direction (to be tested)

@@ -93,3 +93,24 @@ nothing changes.
 - The twin holds the present constant: it expects neither new faults nor surges. A failure can only
   be assumed explicitly.
 - One evaluation of two options over 30 s takes about one second for the default network.
+
+## Should the horizon adapt to the situation?
+
+**No benefit was found; the horizon stays fixed at 20 s.** `aether6 horizon` lets the twin choose among
+the same options with five horizons, at 400 moments in the published scenarios (seeds 101 to 108). What
+each choice was worth comes from copies of the network with its exact future. The number is the share of
+satisfied devices, in points, that the choice loses against the best option.
+
+| Judged over | 5 s | 10 s | 20 s | 40 s | 80 s | Best horizon known for each decision |
+|---|---|---|---|---|---|---|
+| 20 s | 0.96 | 0.98 | **0.82** | 0.85 | 1.12 | 0.51 |
+| 60 s | 1.04 | 0.97 | **0.81** | 0.85 | 0.96 | 0.44 |
+
+The last column shows that horizons do matter for single decisions, but it uses knowledge nobody has
+beforehand. Four signs that a controller could see were tried: a busy network, changing demand, a worn
+station, an inaccurate twin. The horizon was chosen per situation on half of the seeds and measured on
+the other half. Nothing improved: either 20 s was best in both situations, or the change was +0.04
+points of loss [-0.08, +0.16].
+
+This does not rule out other signs. "Changing demand" was true in 97 % of the decisions and "worn
+station" in 6 %, so these two were hardly tested.

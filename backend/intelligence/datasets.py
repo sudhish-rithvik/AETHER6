@@ -18,6 +18,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from backend import __version__
+from backend.controllers.base import Controller, ControlLoop
 from backend.simulation.config import SimulationConfig
 from backend.simulation.engine import SimulationEngine
 from backend.simulation.recorder import git_commit
@@ -102,15 +103,16 @@ def random_conditions(base: SimulationConfig, seed: int) -> SimulationConfig:
     return config.model_copy(update={"traffic": traffic})
 
 
-def simulate(config: SimulationConfig) -> pa.Table:
+def simulate(config: SimulationConfig, controller: Controller | None = None) -> pa.Table:
     """One row per station and second: observable channels, then `label_` columns."""
     engine = SimulationEngine(config)
+    loop = ControlLoop(engine, controller)
     tables, states, truth = [], [], []
     interferers = [e for e in config.events if e.type == "interference"]
     position = engine.stations.position
     disturbed = []
     while not engine.finished:
-        sample = engine.step()
+        sample = loop.step()
         if sample is None:
             continue
         tables.append(sample.base_stations)

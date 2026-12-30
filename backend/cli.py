@@ -114,6 +114,14 @@ def _parser() -> argparse.ArgumentParser:
     horizon.add_argument("--out", type=Path, default=Path("reports/horizon.json"))
     horizon.set_defaults(handler=_horizon)
 
+    shift = commands.add_parser("shift", help="test the predictions while a controller acts")
+    shift.add_argument("--config", type=Path, default=Path("configs/default.yaml"))
+    shift.add_argument("--controllers", nargs="+", default=["reactive", "aether6"])
+    shift.add_argument("--seeds", type=int, default=50)
+    shift.add_argument("--jobs", type=int, default=0)
+    shift.add_argument("--out", type=Path, default=Path("reports/shift.json"))
+    shift.set_defaults(handler=_shift)
+
     twin = commands.add_parser("twin-accuracy", help="compare the twin's what-ifs with the truth")
     twin.add_argument("--configs", type=Path, default=Path("configs"))
     twin.add_argument("--seeds", type=int, default=8)
@@ -271,6 +279,23 @@ def _report(args: argparse.Namespace) -> int:
 
     for path in write(args.folder):
         print(f"Saved {path}")
+    return 0
+
+
+def _shift(args: argparse.Namespace) -> int:
+    from .experiments.shift import study
+
+    report = study(load_config(args.config, {}), args.controllers, args.seeds, jobs=args.jobs)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=1), encoding="utf-8")
+    print("Simulated. Models trained on networks without control\n")
+    for name, r in report["controllers"].items():
+        print(f"{name:<12} failures: PR-AUC {r['failure_pr_auc']:.3f}, recall {r['recall']:.0%}")
+        for h, v in r["load"].items():
+            change, low, high = v["change"]
+            print(f"  load in {h:<4} error {v['mae']:.4f}, if unchanged {v['mae_persistence']:.4f}")
+            print(f"    difference to no control {change:+.4f} [{low:+.4f}, {high:+.4f}]")
+    print(f"\nSaved to {args.out}")
     return 0
 
 
