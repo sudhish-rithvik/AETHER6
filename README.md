@@ -73,6 +73,7 @@ A telemetry row stamped `t` covers the interval that ends at `t`.
 - [NVIDIA and compute integration](docs/nvidia_integration.md)
 - [Unified controller](docs/unified_controller.md): how it decides, results against the fixed rules
 - [Digital twin](docs/digital_twin.md): what it may know, how it checks itself, measured accuracy
+- [Invention disclosure](docs/invention_disclosure.md): a working draft with open questions
 - [Installation](docs/installation.md) and [contributing](CONTRIBUTING.md)
 - [Protocol of the final benchmark](docs/experiment_protocol.md)
 - [Limitations](docs/limitations.md): read this before using any number
