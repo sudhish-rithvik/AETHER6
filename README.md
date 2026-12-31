@@ -11,6 +11,8 @@ wireless networks.
 > to continue is in the [roadmap](docs/development_roadmap.md#picking-it-up-again). All output is simulated. This is an exploratory,
 > 6G-oriented project, not a standards-compliant 6G network.
 
+[Run a simulation](#quick-start) · [Open the dashboard](#dashboard) · [Measured results](docs/results.md) · [Simulation limitations](docs/limitations.md)
+
 ## Quick start
 
 Needs [uv](https://docs.astral.sh/uv/). No GPU, NVIDIA hardware or paid API is used.
